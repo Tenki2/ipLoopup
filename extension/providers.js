@@ -7,7 +7,7 @@ const IPProviders = (() => {
     if (id === 'abuse') {
       const d = body?.data;
       if (
-        IPLens.parse(d?.ipAddress) !== ip ||
+        IPLoopup.parse(d?.ipAddress) !== ip ||
         !Number.isInteger(d.abuseConfidenceScore) ||
         d.abuseConfidenceScore < 0 ||
         d.abuseConfidenceScore > 100 ||
@@ -47,7 +47,7 @@ const IPProviders = (() => {
         ]),
       };
     }
-    if (IPLens.parse(body?.ip) !== ip) return null;
+    if (IPLoopup.parse(body?.ip) !== ip) return null;
     const tunnels = Array.isArray(body.tunnels)
       ? body.tunnels.map((t) =>
           [t?.operator, t?.type, t?.anonymous === true ? 'anonymous' : '']
@@ -167,8 +167,8 @@ const IPProviders = (() => {
     }
   }
   async function lookup(input) {
-    const ip = IPLens.parse(input);
-    if (!ip || !IPLens.isPublic(ip)) return { local: true };
+    const ip = IPLoopup.parse(input);
+    if (!ip || !IPLoopup.isPublic(ip)) return { local: true };
     const { config = {} } = await browser.storage.local.get('config');
     const ids = Object.keys(names).filter((id) => config[id] && config[id + 'On']);
     if (!ids.length) return { setup: true };

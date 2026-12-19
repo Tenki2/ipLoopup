@@ -1,4 +1,4 @@
-# IP Lens · 1.2.3 (Firefox and Chromium)
+# ipLoopup · 1.2.4 (Firefox and Chromium)
 
 Look up one public IPv4 or IPv6 address at a time. Point at the address in a web page and press **Ctrl+Space**. The card stays open while you move the mouse. Press **Alt+C** for the AbuseIPDB-style summary, **Alt+X** for the normalised address alone, or **Esc** to close. Both copy actions also have buttons.
 
@@ -6,7 +6,7 @@ Look up one public IPv4 or IPv6 address at a time. Point at the address in a web
 
 1. Use a browser based on Chromium 127 or newer. Extract the Chromium ZIP into a dedicated folder you intend to keep.
 2. Open `chrome://extensions`, `edge://extensions`, or `brave://extensions` as appropriate. Enable **Developer mode**, select **Load unpacked**, then select the extracted folder containing `manifest.json`. Follow your organisation's browser extension policy; managed browsers may prohibit unpacked extensions.
-3. Pin IP Lens if desired, open its toolbar settings, add your API key/token, save, and refresh existing web tabs.
+3. Pin ipLoopup if desired, open its toolbar settings, add your API key/token, save, and refresh existing web tabs.
 4. Check on a private IP first: Ctrl+Space should open the local-only card and Alt+X should copy its address. Then test a public IP approved for lookup.
 
 Unpacked installations normally remain installed across browser restarts and local settings are retained within that browser profile. Keep the same folder path; to update, replace the files in that folder and press Reload on the extension management page. If you remove the add-on or change its path/profile, storage may be lost. Firefox and Chromium do not share stored API keys. No keys are included in these archives.
@@ -16,10 +16,14 @@ The Chromium build uses a Manifest V3 service worker and an offscreen clipboard 
 ## Set up on Firefox
 
 1. Use desktop Firefox 142 or newer. Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select the packaged Firefox ZIP directly. If you have the source archive instead, unpack it and select **extension/manifest.json**.
-2. Click the IP Lens icon in Firefox’s toolbar or Extensions menu to open its compact settings popup. Add an [AbuseIPDB API key](https://www.abuseipdb.com/account/api), a [Spur Context API token](https://docs.spur.us/context-api), or both. Select which services to use, then **Save**. Saving does not call either API.
+2. Click the ipLoopup icon in Firefox’s toolbar or Extensions menu to open its compact settings popup. Add an [AbuseIPDB API key](https://www.abuseipdb.com/account/api), a [Spur Context API token](https://docs.spur.us/context-api), or both. Select which services to use, then **Save**. Saving does not call either API.
 3. Reload existing browser tabs. To test without using a credit, point at a private IP such as 10.1.2.3 on an ordinary web page. The card should say no request was sent. To test a provider, use an approved public IP. Uncheck a provider and save to disable it. To delete a key, clear its field and save.
 
 The build is unsigned. A temporary load ends when Firefox restarts. For permanent installation on standard Firefox, use [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) and follow your organisation's extension policy.
+
+## Changes in 1.2.4
+
+- Renamed the extension to ipLoopup. The existing Firefox add-on ID is unchanged so existing keys and settings can be retained. For Chromium, keep the same unpacked extension folder when updating.
 
 ## Changes in 1.2.3
 

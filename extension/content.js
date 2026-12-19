@@ -1,7 +1,7 @@
 (() => {
   'use strict';
-  if (globalThis.__ipLensContentActive) return;
-  globalThis.__ipLensContentActive = true;
+  if (globalThis.__ipLoopupContentActive) return;
+  globalThis.__ipLoopupContentActive = true;
   const send = (m) => browser.runtime.sendMessage(m);
   let point,
     card,
@@ -175,7 +175,7 @@
   function selected() {
     const s = window.getSelection();
     if (!s || s.isCollapsed || !s.rangeCount) return;
-    const ip = IPLens.parse(s.toString().trim());
+    const ip = IPLoopup.parse(s.toString().trim());
     if (!ip) return;
     const rect = s.getRangeAt(0).getBoundingClientRect();
     return { ip, rect, point: { x: rect.left, y: rect.bottom } };
@@ -190,7 +190,7 @@
     const offset = caret.offset;
     const start = Math.max(0, offset - 120);
     const text = node.data.slice(start, offset + 120);
-    for (const token of IPLens.candidates(text)) {
+    for (const token of IPLoopup.candidates(text)) {
       if (offset < start + token.start || offset > start + token.end) continue;
       const range = document.createRange();
       range.setStart(node, start + token.start);
@@ -426,7 +426,7 @@
       tag('Whitelisted', 'AbuseIPDB whitelist flag. This does not establish safety or identify a specific subnet.', 'green');
     if (abuse?.tor === true)
       tag('Tor exit', 'AbuseIPDB reports this address as a Tor exit node.', 'orange');
-    if (c.ip?.includes(':') && IPLens.isPublic(c.ip))
+    if (c.ip?.includes(':') && IPLoopup.isPublic(c.ip))
       tag('IPv6 SLAAC note', 'General IPv6 caveat: privacy extensions may rotate addresses. SLAAC usage is not confirmed for this IP.', 'blue');
   }
   // Use the requested Port Scan / Hacking / Brute-Force colours.
@@ -535,16 +535,16 @@
     add(root, 'style', '', css);
     const panel = add(root, 'div', 'panel');
     panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-label', 'IP Lens');
+    panel.setAttribute('aria-label', 'ipLoopup');
     panel.dataset.theme = theme;
     const header = add(panel, 'header');
     const ipline = add(header, 'div', 'ipline');
-    add(ipline, 'div', 'ip', ip || 'IP Lens');
+    add(ipline, 'div', 'ip', ip || 'ipLoopup');
     const settings = async () => {
       try {
         if (await send({ type: 'settings' })) return;
       } catch {}
-      if (card === c && c.msg) c.msg.textContent = 'Open IP Lens from the Firefox toolbar.';
+      if (card === c && c.msg) c.msg.textContent = 'Open ipLoopup from the Firefox toolbar.';
     };
     button(header, 'icon', '⚙', 'Settings', settings);
     button(header, 'icon', '×', 'Close (Esc)', close);
@@ -582,7 +582,7 @@
     resizeHandle(c, footer);
     position(c);
     try {
-      const result = IPLens.isPublic(ip) ? await send({ type: 'lookup', ip }) : { local: true };
+      const result = IPLoopup.isPublic(ip) ? await send({ type: 'lookup', ip }) : { local: true };
       if (card !== c) return;
       if (result.local) {
         note.textContent = 'Private, reserved or unsupported range. No request sent.';
@@ -601,7 +601,7 @@
       summary.disabled = !c.report;
     } catch {
       if (card !== c) return;
-      note.textContent = 'Lookup unavailable. Check IP Lens settings or reload the page.';
+      note.textContent = 'Lookup unavailable. Check ipLoopup settings or reload the page.';
     }
     c.sizeKey = c.panel.classList.contains('has-reports') ? 'popupSizeReports' : 'popupSizeBasic';
     if (sizes[c.sizeKey]) applySize(c, sizes[c.sizeKey]);

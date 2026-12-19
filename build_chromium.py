@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build IP Lens for Chromium using only the Python standard library."""
+"""Build ipLoopup for Chromium using only the Python standard library."""
 import argparse
 import json
 import shutil
@@ -39,5 +39,5 @@ replacement = """    const caret = document.caretPositionFromPoint?.(x, y);
 code = content.read_text()
 if original not in code or 'const offset = caret.offset;' not in code:
     raise RuntimeError('Shared content script changed; update Chromium caret adapter.')
-content.write_text(code.replace(original, replacement).replace('const offset = caret.offset;', 'const offset = caret?.offset ?? legacy?.startOffset;').replace('Open IP Lens from the Firefox toolbar.', 'Open IP Lens from the browser toolbar.'))
+content.write_text(code.replace(original, replacement).replace('const offset = caret.offset;', 'const offset = caret?.offset ?? legacy?.startOffset;').replace('Open ipLoopup from the Firefox toolbar.', 'Open ipLoopup from the browser toolbar.'))
 print(out)

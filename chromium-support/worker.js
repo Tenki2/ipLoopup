@@ -41,7 +41,7 @@ chrome.runtime.onMessage.addListener((m, sender, sendResponse) => {
   let result;
   if (m.type === 'lookup') {
     result = IPProviders.lookup(m.ip).catch(() => ({
-      results: [{ name: 'Lookup', error: 'Lookup failed. Check IP Lens settings or reload the page.' }],
+      results: [{ name: 'Lookup', error: 'Lookup failed. Check ipLoopup settings or reload the page.' }],
     }));
   } else if (m.type === 'settings') {
     result = Promise.resolve().then(() => chrome.action.openPopup({ windowId: sender.tab.windowId })).then(() => true, () => false);

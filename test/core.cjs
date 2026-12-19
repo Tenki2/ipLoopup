@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const read = (name) => fs.readFileSync(__dirname + '/../extension/' + name + '.js', 'utf8');
-const ip = vm.runInNewContext(read('ip') + ';IPLens', { URL });
+const ip = vm.runInNewContext(read('ip') + ';IPLoopup', { URL });
 test('single addresses, defanged text, mapped IPv4, ports, labels and surrounding punctuation', () => {
   for (const [s, expected] of [
     ['8[.]8[.]8[.]8', '8.8.8.8'],

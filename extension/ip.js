@@ -1,5 +1,5 @@
 /* Shared by the page picker and background. Only canonical, single IPs cross the API boundary. */
-const IPLens = (() => {
+const IPLoopup = (() => {
   function v4(s) {
     return (
       /^(?:\d{1,3}\.){3}\d{1,3}$/.test(s) &&

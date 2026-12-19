@@ -7,7 +7,7 @@ const os = require('node:os');
 const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
 
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ip-lens-chromium-'));
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'iploopup-chromium-'));
 const dir = path.join(temp, 'package');
 execFileSync('python3', [path.join(__dirname, '../build_chromium.py'), dir]);
 const read = name => fs.readFileSync(path.join(dir,name),'utf8');
