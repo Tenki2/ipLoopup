@@ -1,12 +1,10 @@
+const routing = IPRouting.create(browser);
 browser.storage.onChanged.addListener((updates, area) => {
   if (area === 'local' && updates.config) IPProviders.clear();
 });
 browser.runtime.onMessage.addListener((m, sender) => {
-  if (sender.id !== browser.runtime.id || !sender.tab) return;
-  if (m.type === 'shortcut') {
-    browser.tabs.sendMessage(sender.tab.id, { command: m.command }).catch(() => {});
-    return;
-  }
+  if (!m || sender.id !== browser.runtime.id || !sender.tab) return;
+  if (routing.handle(m, sender)) return;
   if (m.type === 'lookup') return IPProviders.lookup(m.ip);
   if (m.type === 'settings')
     return browser.action.openPopup({ windowId: sender.tab.windowId }).then(

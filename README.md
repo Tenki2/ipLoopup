@@ -1,4 +1,4 @@
-# IP Lens · 1.2.1 (Firefox and Chromium)
+# IP Lens · 1.2.2 (Firefox and Chromium)
 
 Look up one public IPv4 or IPv6 address at a time. Point at the address in a web page and press **Ctrl+Space**. The card stays open while you move the mouse. Press **Alt+C** for the AbuseIPDB-style summary, **Alt+X** for the normalised address alone, or **Esc** to close. Both copy actions also have buttons.
 
@@ -11,7 +11,7 @@ Look up one public IPv4 or IPv6 address at a time. Point at the address in a web
 
 Unpacked installations normally remain installed across browser restarts and local settings are retained within that browser profile. Keep the same folder path; to update, replace the files in that folder and press Reload on the extension management page. If you remove the add-on or change its path/profile, storage may be lost. Firefox and Chromium do not share stored API keys. No keys are included in these archives.
 
-The Chromium build uses a Manifest V3 service worker and an offscreen clipboard document on demand; it has no added network providers or requests. It is not listed in the Chrome Web Store. The Firefox build remains unchanged.
+The Chromium build uses a Manifest V3 service worker and an offscreen clipboard document on demand; it has no added network providers or requests. It is not listed in the Chrome Web Store. Both browser builds share the same UI, lookup and frame-routing code.
 
 ## Set up on Firefox
 
@@ -20,6 +20,12 @@ The Chromium build uses a Manifest V3 service worker and an offscreen clipboard 
 3. Reload existing browser tabs. To test without using a credit, point at a private IP such as 10.1.2.3 on an ordinary web page. The card should say no request was sent. To test a provider, use an approved public IP. Uncheck a provider and save to disable it. To delete a key, clear its field and save.
 
 The build is unsigned. A temporary load ends when Firefox restarts. For permanent installation on standard Firefox, use [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) and follow your organisation's extension policy.
+
+## Changes in 1.2.2
+
+- Fixed duplicate lookup cards on pages containing embedded frames (such as complex security portals). The tab coordinator probes each frame without contacting providers, then selects one candidate and authorizes only that frame to display a card. A newer hovered IP takes precedence over an older pointer location or a text selection. The no-IP instructional card is restricted to single-frame pages.
+- Escape cancels a pending lookup or closes the existing card, and copy shortcuts continue to work across frames. Existing theme settings apply to the selected card; the system theme can differ between embedded documents.
+- Firefox and Chromium share the same fix. The browser-specific packages retain their previous IDs/permissions (keep the same unpacked folder in Chromium).
 
 ## Changes in 1.2.1
 

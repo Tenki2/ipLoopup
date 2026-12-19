@@ -1,5 +1,6 @@
 // MV3 service worker; shared provider implementation uses the browser namespace.
-importScripts('compat.js', 'ip.js', 'report.js', 'providers.js');
+importScripts('compat.js', 'ip.js', 'report.js', 'providers.js', 'routing.js');
+const routing = IPRouting.create(chrome);
 
 let creating;
 async function ensureClipboardDocument() {
@@ -36,11 +37,7 @@ chrome.storage.onChanged.addListener((updates, area) => {
 
 chrome.runtime.onMessage.addListener((m, sender, sendResponse) => {
   if (!m || sender.id !== chrome.runtime.id || !sender.tab) return;
-  if (m.type === 'shortcut') {
-    if (['lookup', 'close', 'address', 'summary'].includes(m.command))
-      chrome.tabs.sendMessage(sender.tab.id, { command: m.command }).catch(() => {});
-    return;
-  }
+  if (routing.handle(m, sender)) return;
   let result;
   if (m.type === 'lookup') {
     result = IPProviders.lookup(m.ip).catch(() => ({

@@ -1,8 +1,11 @@
 (() => {
   'use strict';
+  if (globalThis.__ipLensContentActive) return;
+  globalThis.__ipLensContentActive = true;
   const send = (m) => browser.runtime.sendMessage(m);
   let point,
     card,
+    pending,
     shortcut = 'Ctrl+Space',
     theme = 'auto';
   const sizes = {};
@@ -10,6 +13,7 @@
   browser.storage.local.get(['shortcut', 'theme', ...sizeKeys]).then((r) => {
     if (r.shortcut) shortcut = r.shortcut;
     if (['auto', 'light', 'dark'].includes(r.theme)) theme = r.theme;
+    if (card) card.panel.dataset.theme = theme;
     for (const key of sizeKeys) sizes[key] = r[key];
   });
   browser.storage.onChanged.addListener((changes, area) => {
@@ -31,7 +35,7 @@
   window.addEventListener(
     'mousemove',
     (e) => {
-      if (e.isTrusted) point = { x: e.clientX, y: e.clientY };
+      if (e.isTrusted) point = { x: e.clientX, y: e.clientY, time: Date.now() };
     },
     { capture: true, passive: true },
   );
@@ -49,11 +53,12 @@
   window.addEventListener(
     'pointerdown',
     (e) => {
-      if (card && e.isTrusted && !e.composedPath().includes(card.host)) close();
+      if (e.isTrusted && (pending || (card && !e.composedPath().includes(card.host)))) close();
     },
     true,
   );
   function close() {
+    pending = null;
     if (card) {
       clearTimeout(card.timer);
       card.host.remove();
@@ -88,13 +93,14 @@
         e.stopImmediatePropagation();
       }
       if (e.repeat) return;
-      if (window === window.top && !window.frames.length) receive({ command: cmd });
-      else send({ type: 'shortcut', command: cmd }).catch(() => {});
+      // One coordinator elects a single frame even when the keyboard focus
+      // and the pointer are in different documents.
+      send({ type: 'shortcut', command: cmd }).catch(() => {});
     },
     true,
   );
   browser.runtime.onMessage.addListener(receive);
-  function receive({ command: cmd }) {
+  function receive({ command: cmd, requestId }) {
     if (cmd === 'close') {
       close();
       return;
@@ -103,30 +109,37 @@
       if (card) copy(card, cmd);
       return;
     }
-    if (cmd !== 'lookup') return;
-    if (
-      !point ||
-      (window !== window.top &&
-        document.compatMode === 'CSS1Compat' &&
-        !document.documentElement?.matches(':hover'))
-    ) {
-      close();
-      if (!point && document.hasFocus() && !window.frames.length) {
-        const sel = selected();
-        if (sel) show(sel.ip, sel.point);
+    if (cmd === 'present') {
+      if (!pending || pending.requestId !== requestId) return;
+      const { ip, pos } = pending;
+      pending = null;
+      show(ip, pos);
+      return;
+    }
+    if (cmd !== 'probe' || typeof requestId !== 'string') return;
+    // Do not open even a loading or "point at an IP" card until elected.
+    // Check the pointer before closing a card, in case it is over the card.
+    let candidate;
+    const frameIsHovered = window === window.top || document.compatMode !== 'CSS1Compat' ||
+      document.documentElement?.matches(':hover');
+    if (point && frameIsHovered) {
+      const { x, y, time } = point;
+      const target = document.elementFromPoint(x, y);
+      if (target && !/^(IFRAME|FRAME)$/.test(target.tagName)) {
+        const ip = card && target === card.host ? card.ip : atPoint(x, y, target);
+        if (ip) candidate = { ip, pos: point, quality: 2, seenAt: time };
+        else if (window === window.top && !window.frames.length)
+          candidate = { ip: null, pos: point, quality: 0, seenAt: time };
       }
-      return;
     }
-    const { x, y } = point;
-    const target = document.elementFromPoint(x, y);
-    if (!target || /^(IFRAME|FRAME)$/.test(target.tagName)) {
-      close();
-      return;
+    if (!candidate?.ip && document.hasFocus() && !window.frames.length) {
+      const sel = selected();
+      if (sel) candidate = { ip: sel.ip, pos: sel.point, quality: 1, seenAt: 0 };
     }
-    if (card && target === card.host) return;
     close();
-    const ip = atPoint(x, y, target);
-    show(ip, point);
+    if (!candidate) return;
+    pending = { requestId, ...candidate };
+    send({ type: 'lookup-candidate', requestId, quality: candidate.quality, seenAt: candidate.seenAt }).catch(() => {});
   }
   function inside(rect, x, y) {
     return x >= rect.left - 0.5 && x <= rect.right + 0.5 && y >= rect.top && y <= rect.bottom;

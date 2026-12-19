@@ -20,6 +20,7 @@ test('Chromium manifest references present assets, Firefox ID omitted, minimal p
   assert.deepEqual(manifest.permissions, ['storage','clipboardWrite','offscreen']);
   assert.deepEqual(manifest.background, { service_worker: 'worker.js' });
   assert.ok(!manifest.browser_specific_settings);
+  assert.ok(fs.existsSync(path.join(dir,'routing.js')));
   for (const filename of [
     ...Object.values(manifest.icons), ...Object.values(manifest.action.default_icon),
     ...manifest.content_scripts[0].js, manifest.action.default_popup, manifest.background.service_worker,
@@ -54,7 +55,7 @@ function workerHarness() {
       created++;await Promise.resolve();contexts=1;
     }},
     action:{openPopup:async opts=>popups.push(opts.windowId)},
-    tabs:{sendMessage:async (id,m)=>tabs.push([id,m.command])},
+    tabs:{sendMessage:async (id,m,options)=>tabs.push([id,m.command,m.requestId,options?.frameId])},
   };
   const sandbox=vm.createContext({chrome,URL,AbortController,setTimeout,clearTimeout,fetch:async (url,opts)=>{
     requests.push({url,opts});
@@ -86,7 +87,11 @@ test('Chromium async lookup callback, cache, toolbar popup, frame shortcut, clip
   assert.equal(await h.message({type:'settings'}),true);
   assert.deepEqual(h.popups,[2]);
   h.listener({type:'shortcut',command:'lookup'},h.sender,()=>{});
-  assert.deepEqual(h.tabs,[[7,'lookup']]);
+  const probe=h.tabs.at(-1);
+  assert.deepEqual(probe.slice(0,2),[7,'probe']);
+  h.listener({type:'lookup-candidate',requestId:probe[2],quality:2,seenAt:100},{...h.sender,frameId:4},()=>{});
+  await new Promise(resolve=>setTimeout(resolve,160));
+  assert.deepEqual(h.tabs.at(-1),[7,'present',probe[2],4]);
   await Promise.all([h.message({type:'copy',text:'8.8.8.8'}),h.message({type:'copy',text:'IP: 8.8.8.8\nAbuse Confidence Score: 30%'})]).then(results=>assert.ok(results.every(Boolean)));
   assert.equal(h.created(),1);
   assert.equal(h.copies.length,2);
