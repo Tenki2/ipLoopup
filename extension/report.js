@@ -1,13 +1,18 @@
 // Shared formatting for the lookup card and plain-text clipboard.
 const IPReport = (() => {
-  const unavailable = 'Unavailable';
   const clean = (v) => {
     if (typeof v !== 'string' && typeof v !== 'number') return '';
-    return String(v)
+    const value = String(v)
       .replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, ' ')
       .trim()
       .slice(0, 500);
+    return /^(?:unavailable|not available|unknown|n\/?a|null|undefined|[-–—])$/i.test(value)
+      ? ''
+      : value;
   };
+  // Hide missing values, not genuine zeroes or explicit negative results.
+  const visibleRows = (rows = []) =>
+    rows.map(([label, value]) => [label, clean(value)]).filter(([, value]) => value !== '');
   const list = (v) => {
     if (!Array.isArray(v)) return '';
     return clean(v.map(clean).filter(Boolean).join(', '));
@@ -53,22 +58,22 @@ const IPReport = (() => {
         fromSpur.add(key);
         return clean(fallback);
       }
-      return unavailable;
+      return '';
     };
     return {
       abuse,
       spur,
       fromSpur,
-      rows: [
-        ['Abuse Confidence Score', abuse?.score === undefined ? unavailable : abuse.score + '%'],
+      rows: visibleRows([
+        ['Abuse Confidence Score', Number.isInteger(abuse?.score) ? abuse.score + '%' : ''],
         ['ISP', pick('isp', '')],
         ['Usage Type', pick('usage', '')],
         ['ASN', pick('asn', s.asn)],
-        ['Hostname(s)', a.hostnames || (a.hostnamesKnown ? 'None' : unavailable)],
+        ['Hostname(s)', a.hostnames],
         ['Domain Name', pick('domain', '')],
         ['Country', pick('country', s.country)],
         ['City', pick('city', s.city)],
-      ],
+      ]),
     };
   }
   function summary(ip, results) {
@@ -87,9 +92,9 @@ const IPReport = (() => {
     if (!spur || spur.error) return '';
     return [
       'IP: ' + ip,
-      ...spur.rows.map(([label, value]) => label + ': ' + value),
+      ...visibleRows(spur.rows).map(([label, value]) => label + ': ' + value),
       'Source: ' + spurURL(ip),
     ].join('\n');
   }
-  return { clean, list, country, asn, city, abuseURL, spurURL, fields, summary, spurSummary };
+  return { clean, visibleRows, list, country, asn, city, abuseURL, spurURL, fields, summary, spurSummary };
 })();

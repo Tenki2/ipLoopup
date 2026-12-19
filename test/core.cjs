@@ -202,7 +202,7 @@ test('documented API response with missing ASN and city', () => {
   const profile = { ...exampleProfile, asn: '', city: '' };
   assert.equal(
     report.summary(sampleIP, [{ name: 'AbuseIPDB', score: 50, profile }]),
-    exampleCopy.replace('AS396982', 'Unavailable').replace('Council Bluffs, Iowa', 'Unavailable'),
+    exampleCopy.replace('ASN: AS396982\n', '').replace('City: Council Bluffs, Iowa\n', ''),
   );
 });
 test('Spur enrichment is cited and does not change field order', () => {
@@ -222,24 +222,41 @@ test('Spur enrichment is cited and does not change field order', () => {
     'IP: ' + sampleIP + '\nTunnels: None listed\nSource: https://spur.us/context/' + sampleIP,
   );
 });
-test('zero score, empty hostnames, and unavailable providers are distinguished', () => {
-  assert.match(
-    report.summary(sampleIP, [{ name: 'AbuseIPDB', score: 0, profile: { hostnamesKnown: true } }]),
-    /Abuse Confidence Score: 0%\n/,
-  );
-  assert.match(
-    report.summary(sampleIP, [{ name: 'AbuseIPDB', score: 0, profile: { hostnamesKnown: true } }]),
-    /Hostname\(s\): None\n/,
+test('zero score stays visible; empty hostnames and unavailable fields are omitted', () => {
+  assert.equal(
+    report.summary(sampleIP, [{ name: 'AbuseIPDB', score: 0, profile: { hostnamesKnown: true, hostnames: '' } }]),
+    'IP: ' + sampleIP + '\nAbuse Confidence Score: 0%\nSource: ' + abuseURL,
   );
   const result = report.summary(sampleIP, [
     { name: 'AbuseIPDB', error: '429' },
     { name: 'Spur', profile: { asn: 'AS1234' } },
   ]);
-  assert.match(result, /Abuse Confidence Score: Unavailable\n/);
+  assert.equal(result, 'IP: ' + sampleIP + '\nASN: AS1234\nSource: https://spur.us/context/' + sampleIP);
   assert.match(result, /Source: https:\/\/spur.us\/context\//);
   assert.equal(report.summary(sampleIP, [{ name: 'AbuseIPDB', error: '429' }]), '');
   assert.equal(report.country('US'), 'United States of America');
   assert.equal(report.country('GB'), 'United Kingdom');
   assert.equal(report.city('London', 'England'), 'London, England');
   assert.equal(report.city('', 'England'), '');
+});
+test('blank and placeholder values are hidden and do not interfere with Spur fallback', () => {
+  const abuse = {
+    name: 'AbuseIPDB', score: 0,
+    profile: { isp: 'Unavailable', usage: ' N/A ', asn: 'Unknown', hostnames: '', country: '  ', city: null, domain: '-' },
+  };
+  const spur = {
+    name: 'Spur', profile: { asn: 'AS64496', country: 'United Kingdom', city: 'Unknown' },
+    rows: [['Infrastructure', 'Unknown'], ['Risk', 'Unavailable'], ['Network', 'AS64496'], ['Tunnels', 'None listed'], ['Count', 0]],
+  };
+  assert.equal(report.summary(sampleIP, [abuse, spur]), [
+    'IP: ' + sampleIP,
+    'Abuse Confidence Score: 0%',
+    'ASN: AS64496',
+    'Country: United Kingdom',
+    'Source: ' + abuseURL + ' | https://spur.us/context/' + sampleIP,
+  ].join('\n'));
+  assert.equal(report.spurSummary(sampleIP, spur), [
+    'IP: ' + sampleIP, 'Network: AS64496', 'Tunnels: None listed', 'Count: 0', 'Source: https://spur.us/context/' + sampleIP,
+  ].join('\n'));
+  assert.equal(report.list(['', 'Unknown', 'host.example.com', null]), 'host.example.com');
 });

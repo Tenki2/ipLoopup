@@ -1,10 +1,6 @@
 const IPProviders = (() => {
   const names = { abuse: 'AbuseIPDB', spur: 'Spur' };
-  const clean = (value) =>
-    String(value ?? '')
-      .replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, ' ')
-      .trim()
-      .slice(0, 180);
+  const clean = (value) => IPReport.clean(value).slice(0, 180);
   const list = (a) => (Array.isArray(a) ? a.map(clean).filter(Boolean).join(', ') : '');
   const rows = (entries) => entries.map(([k, v]) => [k, clean(v)]).filter(([, v]) => v);
   function normalize(id, ip, body) {
@@ -28,7 +24,6 @@ const IPProviders = (() => {
           usage: IPReport.clean(d.usageType),
           asn: IPReport.asn(d.asn),
           hostnames: IPReport.list(d.hostnames),
-          hostnamesKnown: Array.isArray(d.hostnames),
           domain: IPReport.clean(d.domain),
           country: IPReport.country(d.countryCode, d.countryName),
           city: IPReport.city(d.city, d.state),
@@ -53,6 +48,7 @@ const IPProviders = (() => {
     const tunnels = Array.isArray(body.tunnels)
       ? body.tunnels.map((t) =>
           [t?.operator, t?.type, t?.anonymous === true ? 'anonymous' : '']
+            .map(clean)
             .filter(Boolean)
             .join(' / '),
         )
@@ -60,7 +56,7 @@ const IPProviders = (() => {
     const data = rows([
       [
         'Network',
-        [body.as?.number ? 'AS' + body.as.number : '', body.as?.organization || body.organization]
+        [IPReport.asn(body.as?.number), clean(body.as?.organization) || clean(body.organization)]
           .filter(Boolean)
           .join(' · '),
       ],
@@ -74,7 +70,7 @@ const IPProviders = (() => {
           .join(', '),
       ],
       ['Infrastructure', body.infrastructure],
-      ['Tunnels', list(tunnels) || (Array.isArray(body.tunnels) ? 'None listed' : '')],
+      ['Tunnels', list(tunnels) || (Array.isArray(body.tunnels) && !body.tunnels.length ? 'None listed' : '')],
       ['Risks', list(body.risks)],
       ['Client proxies', list(body.client?.proxies)],
       ['Services', list(body.services)],

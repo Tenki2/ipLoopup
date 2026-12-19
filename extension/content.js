@@ -224,6 +224,7 @@
     return new Date(ms).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
   }
   function row(section, label, value, cls = '', origin = '') {
+    if (!IPReport.clean(value)) return;
     const r = add(section, 'div', 'row');
     const key = add(r, 'span', 'label', label);
     if (origin) add(key, 'small', 'origin', '(' + origin + ')');
@@ -240,13 +241,14 @@
     stamp.title = utc(p.time);
     if (p.name === 'AbuseIPDB' && fields) {
       const cls = p.score >= 75 ? 'score high' : p.score > 0 ? 'score warn' : 'score low';
-      for (const [i, [label, value]] of fields.rows.entries()) {
+      for (const [label, value] of fields.rows) {
+        const isScore = label === 'Abuse Confidence Score';
         const originKey = { ASN: 'asn', City: 'city', Country: 'country' }[label];
         row(
           section,
-          i === 0 ? 'Abuse confidence' : label,
+          isScore ? 'Abuse confidence' : label,
           value,
-          i === 0 ? cls : '',
+          isScore ? cls : '',
           fields.fromSpur.has(originKey) ? 'Spur' : '',
         );
       }

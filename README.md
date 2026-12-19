@@ -1,4 +1,4 @@
-# IP Lens for Firefox · 1.1.0
+# IP Lens for Firefox · 1.1.1
 
 Look up one public IPv4 or IPv6 address at a time. Point at the address in a web page and press **Ctrl+Space**. The card stays open while you move the mouse. Press **Alt+C** for the AbuseIPDB-style summary, **Alt+X** for the normalised address alone, or **Esc** to close. Both copy actions also have buttons.
 
@@ -10,21 +10,25 @@ Look up one public IPv4 or IPv6 address at a time. Point at the address in a web
 
 The build is unsigned. A temporary load ends when Firefox restarts. For permanent installation on standard Firefox, use [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) and follow your organisation's extension policy.
 
+## Changes in 1.1.1
+
+- Hide missing and placeholder fields from the popup and copied summaries, including empty hostname lists. Genuine zero values, explicit negative findings (such as no listed tunnels), source links and provider error messages are retained.
+
 ## Changes in 1.1.0
 
 - Compact lookup panel with a plain, neutral design. Choose System, Light or Dark in the toolbar settings.
 - The extension keeps the same Firefox add-on ID. Replacing the temporary add-on in the same Firefox profile can preserve existing keys and shortcuts. Refresh existing pages after loading the new version.
 - Settings no longer open in a tab when installing or clicking the extension.
 - Alt+C copies one field per line, in the same order as the AbuseIPDB website summary: IP, Abuse Confidence Score, ISP, Usage Type, ASN, Hostname(s), Domain Name, Country, City and Source. The AbuseIPDB link includes the website's copy-summary query parameters.
-- Country names are expanded locally from the provider's country codes. The documented AbuseIPDB check response does not include ASN or city. When available, those values come from your enabled Spur lookup and its source link is included on the Source line. Missing fields show Unavailable. An empty hostname list is displayed as None. The Spur section also has its own Copy button for its full VPN/proxy details. No additional API requests are made.
-- An AbuseIPDB confidence score of 0% indicates a returned score of zero. Missing or failed lookups remain unavailable. The summary retains the existing 90-day lookup window.
+- Country names are expanded locally from the provider's country codes. The documented AbuseIPDB check response does not include ASN or city. When available, those values come from your enabled Spur lookup and its source link is included on the Source line. The Spur section also has its own Copy button for its full VPN/proxy details. No additional API requests are made.
+- An AbuseIPDB confidence score of 0% indicates a returned score of zero. Missing or failed lookups do not turn into a zero score. The summary retains the existing 90-day lookup window.
 
 ## How it works
 
 - Mouse movement updates local pointer coordinates. Only a trusted shortcut initiates a lookup. Holding down the shortcut ignores repeated key events. Copying never makes another provider request.
 - If Ctrl+Space conflicts with another shortcut or an input method, select Ctrl+Shift+Space or Alt+Q in settings. Copy shortcuts use the physical C and X keys.
 - Text must be accessible to a Firefox content script on HTTP or HTTPS pages. Point at the address itself. For text split by formatting, select just the address and leave the pointer over the selection. Common ports, bracketed IPv6 and defanged IPv4 like 8[.]8[.]8[.]8 are supported. IPv4-mapped IPv6 is converted to IPv4. Images, canvas, browser internals, restricted pages, some embedded content and editable fields may not work.
-- AbuseIPDB uses its [v2 check endpoint](https://docs.abuseipdb.com/api/v2) with a 90-day window. Spur uses the [v2 Context endpoint](https://docs.spur.us/context-api). The main card and copied summary explicitly distinguish missing information. A low score or missing data cannot establish safety.
+- AbuseIPDB uses its [v2 check endpoint](https://docs.abuseipdb.com/api/v2) with a 90-day window. Spur uses the [v2 Context endpoint](https://docs.spur.us/context-api). The main card and copied summary show available information only. Provider errors remain visible in the card. A low score or missing data cannot establish safety.
 - Simultaneous requests for the same provider and IP share one lookup. Successful results are reused for 15 minutes and timestamped in UTC. **Clear cache** forces a fresh lookup on the next shortcut. Responses expire for reuse after 15 minutes. Up to 200 provider records can remain in browser session memory until pruned, cleared or the session ends. Each provider has a 10-second timeout. An HTTP 429 pauses requests to that provider for a minute. Check provider limits before trying again.
 
 ## Privacy and permissions
