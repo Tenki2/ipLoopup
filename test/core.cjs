@@ -64,7 +64,7 @@ test('local policy', () => {
   for (const s of ['8.8.8.8', '172.32.1.2', '2606:4700:4700::1111', '2001:4860:4860::8888'])
     assert.equal(ip.isPublic(ip.parse(s)), true, s);
 });
-function harness() {
+function harness(abuseDetails = {}) {
   let now = 100000;
   const requests = [],
     store = {},
@@ -90,7 +90,7 @@ function harness() {
       ok: true,
       json: async () =>
         abuse
-          ? { data: { ipAddress: ip, abuseConfidenceScore: 0, totalReports: 0 } }
+          ? { data: { ipAddress: ip, abuseConfidenceScore: 0, totalReports: 0, ...abuseDetails } }
           : { ip, as: { number: 64512 }, tunnels: [] },
     };
   };
@@ -139,7 +139,7 @@ test('coalesced calls, exact headers, 15 minute TTL, cache clear and opt-out', a
   assert.equal(requests[1].init.headers.Key, undefined);
   assert.equal(
     requests[0].url,
-    'https://api.abuseipdb.com/api/v2/check?maxAgeInDays=90&ipAddress=2606%3A4700%3A4700%3A%3A1111',
+    'https://api.abuseipdb.com/api/v2/check?maxAgeInDays=90&verbose=true&ipAddress=2606%3A4700%3A4700%3A%3A1111',
   );
   assert.equal(requests[1].url, 'https://api.spur.us/v2/context/2606:4700:4700::1111');
   advance(899999);
@@ -259,4 +259,49 @@ test('blank and placeholder values are hidden and do not interfere with Spur fal
     'IP: ' + sampleIP, 'Network: AS64496', 'Tunnels: None listed', 'Count: 0', 'Source: https://spur.us/context/' + sampleIP,
   ].join('\n'));
   assert.equal(report.list(['', 'Unknown', 'host.example.com', null]), 'host.example.com');
+});
+test('verbose check retains positive flags and ten newest reports without another call', async () => {
+  const reports = Array.from({ length: 12 }, (_, i) => ({
+    reportedAt: new Date(Date.UTC(2026, 11, i + 1)).toISOString(),
+    reporterId: i + 1,
+    reporterCountryCode: 'US',
+    reporterCountryName: 'United States',
+    categories: [18, 22, 18, 123],
+    comment: '<script>literal text</script>\u202e\n' + 'x'.repeat(1024),
+  }));
+  reports.push({ reportedAt: 'invalid', reporterId: 500 });
+  const { api, requests, config } = harness({
+    isWhitelisted: true, isTor: true, totalReports: 12, reports,
+    countryName: 'United States', countryCode: 'US',
+  });
+  config.spurOn = false;
+  const first = (await api.lookup('8.8.8.8')).results[0];
+  assert.equal(first.whitelisted, true);
+  assert.equal(first.tor, true);
+  assert.equal(first.totalReports, 12);
+  assert.equal(first.profile.country, 'United States of America');
+  assert.equal(first.reports.length, 10);
+  assert.equal(first.reports[0].reporterId, 12);
+  assert.equal(first.reports.at(-1).reporterId, 3);
+  assert.deepEqual([...first.reports[0].categories], ['Brute-Force', 'SSH', 'Category #123']);
+  assert.equal(first.reports[0].country, 'United States of America');
+  assert.match(first.reports[0].comment, /^<script>literal text<\/script>/);
+  assert.equal(first.reports[0].comment.length, 1024);
+  assert.ok(!first.reports[0].comment.includes('\u202e'));
+  assert.equal((await api.lookup('8.8.8.8')).results[0].cached, true);
+  assert.equal(requests.length, 1);
+  assert.equal(new URL(requests[0].url).searchParams.get('verbose'), 'true');
+});
+test('absent reports and non-true whitelist or Tor flags are not fabricated', async () => {
+  const { api, config } = harness({ isWhitelisted: null, isTor: 'true' });
+  config.spurOn = false;
+  const p = (await api.lookup('8.8.8.8')).results[0];
+  assert.equal(p.whitelisted, false);
+  assert.equal(p.tor, false);
+  assert.equal(p.reports.length, 0);
+  const sparse = report.recentReports([{ reportedAt: '2026-12-18T12:30:00Z' }])[0];
+  assert.equal(sparse.reporterId, null);
+  assert.equal(sparse.categories.length, 0);
+  assert.equal(sparse.country, '');
+  assert.equal(sparse.comment, '');
 });

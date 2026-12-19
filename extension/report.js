@@ -18,9 +18,9 @@ const IPReport = (() => {
     return clean(v.map(clean).filter(Boolean).join(', '));
   };
   function country(code, name) {
-    if (clean(name)) return clean(name);
     const c = clean(code).toUpperCase();
     if (c === 'US') return 'United States of America';
+    if (clean(name)) return clean(name);
     if (!/^[A-Z]{2}$/.test(c) || c === 'ZZ') return '';
     try {
       return new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' }).of(c) || c;
@@ -42,6 +42,37 @@ const IPReport = (() => {
     ip +
     '?utm_source=abuseipdb&utm_medium=copy-summary&utm_content=summary';
   const spurURL = (ip) => 'https://spur.us/context/' + ip;
+  // Category IDs: https://www.abuseipdb.com/categories
+  const categoryNames = [
+    '', 'DNS Compromise', 'DNS Poisoning', 'Fraud Orders', 'DDoS Attack',
+    'FTP Brute-Force', 'Ping of Death', 'Phishing', 'Fraud VoIP', 'Open Proxy',
+    'Web Spam', 'Email Spam', 'Blog Spam', 'VPN IP', 'Port Scan', 'Hacking',
+    'SQL Injection', 'Spoofing', 'Brute-Force', 'Bad Web Bot', 'Exploited Host',
+    'Web App Attack', 'SSH', 'IoT Targeted',
+  ];
+  function recentReports(reports) {
+    if (!Array.isArray(reports)) return [];
+    // Keep a bounded set of the newest reports in the session cache.
+    return reports
+      .map((r) => ({ r, time: typeof r?.reportedAt === 'string' ? Date.parse(r.reportedAt) : NaN }))
+      .filter(({ time }) => Number.isFinite(time))
+      .sort((a, b) => b.time - a.time)
+      .slice(0, 10)
+      .map(({ r, time }) => ({
+        time,
+        reporterId: Number.isSafeInteger(r.reporterId) && r.reporterId > 0 ? r.reporterId : null,
+        country: country(r.reporterCountryCode, r.reporterCountryName),
+        categories: Array.isArray(r.categories)
+          ? [...new Set(r.categories.filter((n) => Number.isSafeInteger(n) && n > 0))]
+              .slice(0, 23)
+              .map((n) => categoryNames[n] || 'Category #' + n)
+          : [],
+        // Comments are evidence supplied by third parties, never HTML or links.
+        comment: typeof r.comment === 'string'
+          ? r.comment.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, 1024)
+          : '',
+      }));
+  }
   function successful(results, name) {
     return results.find((p) => p.name === name && !p.error);
   }
@@ -96,5 +127,5 @@ const IPReport = (() => {
       'Source: ' + spurURL(ip),
     ].join('\n');
   }
-  return { clean, visibleRows, list, country, asn, city, abuseURL, spurURL, fields, summary, spurSummary };
+  return { clean, visibleRows, list, country, asn, city, abuseURL, spurURL, recentReports, fields, summary, spurSummary };
 })();

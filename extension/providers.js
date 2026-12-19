@@ -19,6 +19,10 @@ const IPProviders = (() => {
         last = new Date(d.lastReportedAt).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
       return {
         score: d.abuseConfidenceScore,
+        whitelisted: d.isWhitelisted === true,
+        tor: d.isTor === true,
+        totalReports: d.totalReports,
+        reports: IPReport.recentReports(d.reports),
         profile: {
           isp: IPReport.clean(d.isp),
           usage: IPReport.clean(d.usageType),
@@ -40,7 +44,6 @@ const IPProviders = (() => {
                 : ''),
           ],
           ['Last report', last],
-          ['Tor exit', d.isTor === true ? 'Yes' : ''],
         ]),
       };
     }
@@ -89,7 +92,7 @@ const IPProviders = (() => {
   async function request(id, ip, key) {
     const abuse = id === 'abuse';
     const url = abuse
-      ? 'https://api.abuseipdb.com/api/v2/check?maxAgeInDays=90&ipAddress=' + encodeURIComponent(ip)
+      ? 'https://api.abuseipdb.com/api/v2/check?maxAgeInDays=90&verbose=true&ipAddress=' + encodeURIComponent(ip)
       : 'https://api.spur.us/v2/context/' + ip;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
@@ -134,7 +137,7 @@ const IPProviders = (() => {
     return next;
   }
   async function one(id, ip, config) {
-    const k = ['v2', config.rev, id, ip].join('/');
+    const k = [id === 'abuse' ? 'v3' : 'v2', config.rev, id, ip].join('/');
     if (pending.has(k)) return pending.get(k);
     const task = (async () => {
       const { cache = {}, wait = {} } = await browser.storage.session.get(['cache', 'wait']);

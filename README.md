@@ -1,4 +1,4 @@
-# IP Lens for Firefox · 1.1.1
+# IP Lens for Firefox · 1.2.0
 
 Look up one public IPv4 or IPv6 address at a time. Point at the address in a web page and press **Ctrl+Space**. The card stays open while you move the mouse. Press **Alt+C** for the AbuseIPDB-style summary, **Alt+X** for the normalised address alone, or **Esc** to close. Both copy actions also have buttons.
 
@@ -9,6 +9,12 @@ Look up one public IPv4 or IPv6 address at a time. Point at the address in a web
 3. Reload existing browser tabs. To test without using a credit, point at a private IP such as 10.1.2.3 on an ordinary web page. The card should say no request was sent. To test a provider, use an approved public IP. Uncheck a provider and save to disable it. To delete a key, clear its field and save.
 
 The build is unsigned. A temporary load ends when Firefox restarts. For permanent installation on standard Firefox, use [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) and follow your organisation's extension policy.
+
+## Changes in 1.2.0
+
+- AbuseIPDB's existing check request now includes `verbose=true`. The right-hand report pane appears when individual reports are returned, showing up to ten newest reports from the existing 90-day window. On narrow pages it stacks under the profile. Each entry shows the report timestamp (UTC), reporter ID/country, category names and comment where supplied. These are community-submitted reports, not independently confirmed threats. Comments are plain text and capped at 1,024 characters.
+- Header tags show Whitelisted and Tor exit only when AbuseIPDB returns the respective flag. Whitelisting is not proof of safety; the API does not expose the specific whitelist subnet. The IPv6 SLAAC note is general guidance for public IPv6 addresses, not evidence that an individual address uses SLAAC.
+- No additional API requests or endpoints are used; verbose responses are larger. The clipboard summary remains unchanged. Reports and tags are cached with the other lookup results.
 
 ## Changes in 1.1.1
 

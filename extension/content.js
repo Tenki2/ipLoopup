@@ -166,7 +166,30 @@
       --surface:#303030;--hover:#414141;--danger:#ff9994;--warn:#f4ce92;--low:#9dd7a3;color-scheme:dark}
     header,footer,.head{display:flex;align-items:center;gap:6px}
     header{background:var(--surface);padding:6px 8px 6px 10px;border-bottom:1px solid var(--border)}
-    .ip{font:650 16px/1.35 ui-monospace,monospace;overflow-wrap:anywhere;min-width:0;flex:1}
+    .ipline{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-width:0;flex:1}
+    .ip{font:650 16px/1.35 ui-monospace,monospace;overflow-wrap:anywhere;min-width:0;max-width:100%}
+    .tag{border:1px solid var(--border);border-radius:3px;background:var(--bg);color:var(--muted);
+      padding:1px 4px;font:10px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
+    .tag.warn{color:var(--warn)}
+    .panel.has-reports{width:min(745px,calc(100vw - 20px))}
+    .has-reports .body{display:grid;grid-template-columns:minmax(0,365px) minmax(0,1fr);align-items:start}
+    main{min-width:0}
+    .reports{min-width:0;border-left:1px solid var(--border);padding:8px 10px}
+    .report-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 4px;font-size:12px;font-weight:650}
+    .report-heading a{font-size:11px;font-weight:400;color:var(--text);text-decoration:underline}
+    .report-count,.report-meta{font-size:11px;color:var(--muted)}
+    .report-list{max-height:min(400px,55vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;margin-top:4px}
+    .report-item{padding:7px 2px 7px 0;overflow-wrap:anywhere}
+    .report-item+.report-item{border-top:1px solid var(--line)}
+    .report-meta{display:flex;flex-wrap:wrap;gap:2px 8px}
+    .report-categories{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0}
+    .report-comment{font:12px/1.45 system-ui,sans-serif;white-space:pre-wrap;margin-top:4px;overflow-wrap:anywhere}
+    @media(max-width:650px){
+      .has-reports .body{display:block}
+      .panel.has-reports{width:min(365px,calc(100vw - 20px))}
+      .reports{border-left:0;border-top:1px solid var(--border)}
+      .report-list{max-height:235px}
+    }
     section{padding:8px 10px} section+section{border-top:1px solid var(--border)}
     .head{font-weight:650;margin:0 0 5px;font-size:12px}
     .stamp{margin-left:auto;font:11px system-ui,sans-serif;color:var(--muted)}
@@ -230,6 +253,49 @@
     if (origin) add(key, 'small', 'origin', '(' + origin + ')');
     add(r, 'span', cls, value);
   }
+  function headerTags(c, abuse) {
+    const tag = (text, tip, cls = '') => {
+      const el = add(c.ipline, 'span', 'tag ' + cls, text);
+      el.title = tip;
+    };
+    if (abuse?.whitelisted === true)
+      tag('Whitelisted', 'AbuseIPDB whitelist flag. This does not establish safety or identify a specific subnet.');
+    if (abuse?.tor === true)
+      tag('Tor exit', 'AbuseIPDB reports this address as a Tor exit node.', 'warn');
+    if (c.ip?.includes(':') && IPLens.isPublic(c.ip))
+      tag('IPv6 SLAAC note', 'General IPv6 caveat: privacy extensions may rotate addresses. SLAAC usage is not confirmed for this IP.');
+  }
+  function recentReports(c, abuse) {
+    if (!abuse?.reports?.length) return;
+    c.panel.classList.add('has-reports');
+    const pane = add(c.body, 'aside', 'reports');
+    pane.setAttribute('aria-label', 'Recent AbuseIPDB reports');
+    const head = add(pane, 'div', 'report-heading');
+    add(head, 'span', '', 'Recent abuse reports');
+    const link = add(head, 'a', '', 'View all');
+    link.href = IPReport.abuseURL(c.ip);
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.referrerPolicy = 'no-referrer';
+    const count = abuse.reports.length;
+    const total = Math.max(count, abuse.totalReports || 0);
+    add(pane, 'div', 'report-count', count + ' of ' + total + ' · Last 90 days · User reports');
+    const reportList = add(pane, 'div', 'report-list');
+    reportList.tabIndex = 0;
+    reportList.setAttribute('aria-label', 'Abuse report details');
+    for (const report of abuse.reports) {
+      const item = add(reportList, 'article', 'report-item');
+      const meta = add(item, 'div', 'report-meta');
+      add(meta, 'span', '', utc(report.time));
+      const reporter = [report.reporterId != null ? 'Reporter #' + report.reporterId : '', report.country].filter(Boolean).join(' · ');
+      if (reporter) add(meta, 'span', '', reporter);
+      if (report.categories.length) {
+        const categories = add(item, 'div', 'report-categories');
+        for (const category of report.categories) add(categories, 'span', 'tag', category);
+      }
+      if (report.comment) add(item, 'div', 'report-comment', report.comment);
+    }
+  }
   function provider(c, p, fields) {
     const section = add(c.main, 'section');
     const head = add(section, 'div', 'head', p.name);
@@ -291,7 +357,8 @@
     panel.setAttribute('aria-label', 'IP Lens');
     panel.dataset.theme = theme;
     const header = add(panel, 'header');
-    add(header, 'div', 'ip', ip || 'IP Lens');
+    const ipline = add(header, 'div', 'ipline');
+    add(ipline, 'div', 'ip', ip || 'IP Lens');
     const settings = async () => {
       try {
         if (await send({ type: 'settings' })) return;
@@ -300,8 +367,9 @@
     };
     button(header, 'icon', '⚙', 'Settings', settings);
     button(header, 'icon', '×', 'Close (Esc)', close);
-    const main = add(panel, 'main'),
-      c = (card = { host, ip, main, pos, panel });
+    const body = add(panel, 'div', 'body'),
+      main = add(body, 'main'),
+      c = (card = { host, ip, main, pos, panel, body, ipline });
     document.documentElement.append(host);
     const note = add(
       main,
@@ -344,6 +412,8 @@
         note.remove();
         const fields = IPReport.fields(result.results);
         for (const p of result.results) provider(c, p, fields);
+        headerTags(c, fields?.abuse);
+        recentReports(c, fields?.abuse);
         c.report = IPReport.summary(ip, result.results);
       }
       summary.disabled = !c.report;
