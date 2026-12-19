@@ -168,28 +168,28 @@ test('authentication errors, network failure, one-provider rate limit and recove
 });
 
 const report = vm.runInNewContext(read('report') + ';IPReport', { Intl });
-const sampleIP = '34.67.187.248';
+const sampleIP = '203.0.113.42';
 const abuseURL =
-  'https://www.abuseipdb.com/check/34.67.187.248?utm_source=abuseipdb&utm_medium=copy-summary&utm_content=summary';
+  'https://www.abuseipdb.com/check/203.0.113.42?utm_source=abuseipdb&utm_medium=copy-summary&utm_content=summary';
 const exampleProfile = {
-  isp: 'Google LLC',
+  isp: 'Example Hosting',
   usage: 'Data Center/Web Hosting/Transit',
-  asn: 'AS396982',
-  hostnames: '248.187.67.34.bc.googleusercontent.com',
-  domain: 'google.com',
+  asn: 'AS64496',
+  hostnames: 'lookup.example.com',
+  domain: 'example.com',
   country: 'United States of America',
-  city: 'Council Bluffs, Iowa',
+  city: 'Example City',
 };
 const exampleCopy = [
-  'IP: 34.67.187.248',
+  'IP: 203.0.113.42',
   'Abuse Confidence Score: 50%',
-  'ISP: Google LLC',
+  'ISP: Example Hosting',
   'Usage Type: Data Center/Web Hosting/Transit',
-  'ASN: AS396982',
-  'Hostname(s): 248.187.67.34.bc.googleusercontent.com',
-  'Domain Name: google.com',
+  'ASN: AS64496',
+  'Hostname(s): lookup.example.com',
+  'Domain Name: example.com',
   'Country: United States of America',
-  'City: Council Bluffs, Iowa',
+  'City: Example City',
   'Source: ' + abuseURL,
 ].join('\n');
 test('exact requested clipboard format when fields are present', () => {
@@ -202,14 +202,14 @@ test('documented API response with missing ASN and city', () => {
   const profile = { ...exampleProfile, asn: '', city: '' };
   assert.equal(
     report.summary(sampleIP, [{ name: 'AbuseIPDB', score: 50, profile }]),
-    exampleCopy.replace('ASN: AS396982\n', '').replace('City: Council Bluffs, Iowa\n', ''),
+    exampleCopy.replace('ASN: AS64496\n', '').replace('City: Example City\n', ''),
   );
 });
 test('Spur enrichment is cited and does not change field order', () => {
   const abuse = { name: 'AbuseIPDB', score: 50, profile: { ...exampleProfile, asn: '', city: '' } };
   const spur = {
     name: 'Spur',
-    profile: { asn: 'AS396982', city: 'Council Bluffs, Iowa', country: 'United States of America' },
+    profile: { asn: 'AS64496', city: 'Example City', country: 'United States of America' },
     rows: [['Tunnels', 'None listed']],
   };
   assert.equal(
