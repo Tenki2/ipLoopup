@@ -3,12 +3,18 @@
   const send = (m) => browser.runtime.sendMessage(m);
   let point,
     card,
-    shortcut = 'Ctrl+Space';
-  browser.storage.local.get('shortcut').then((r) => {
+    shortcut = 'Ctrl+Space',
+    theme = 'auto';
+  browser.storage.local.get(['shortcut', 'theme']).then((r) => {
     if (r.shortcut) shortcut = r.shortcut;
+    if (['auto', 'light', 'dark'].includes(r.theme)) theme = r.theme;
   });
   browser.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.shortcut) shortcut = changes.shortcut.newValue || 'Ctrl+Space';
+    if (area === 'local' && changes.theme) {
+      theme = ['light', 'dark'].includes(changes.theme.newValue) ? changes.theme.newValue : 'auto';
+      if (card) card.panel.dataset.theme = theme;
+    }
   });
   // Pointer events only record coordinates in this frame. No DOM scan or API call.
   window.addEventListener(
@@ -142,34 +148,44 @@
     return null;
   }
   const css = `
-    *{box-sizing:border-box} .panel{background:#101e2e;color:#eef4ff;border:1px solid #35485e;
-    border-radius:15px;box-shadow:0 10px 42px #030e2045,0 2px 7px #08142333;
-    font:13px/1.43 system-ui,sans-serif;width:min(376px,calc(100vw - 20px));max-height:calc(100vh - 20px);
-    overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#40566b transparent;
-    color-scheme:dark;text-align:left;direction:ltr;user-select:text}
-    header,footer,.head{display:flex;align-items:center;gap:8px}
-    header{padding:13px 15px 11px;flex-wrap:wrap;background:#14273a}
-    .brand{font-size:11px;letter-spacing:1.6px;color:#72e8cc;font-weight:750}
-    .kind{color:#a7bbce;font-size:11px;margin-right:auto}
-    .ip{font:600 19px/1.3 ui-monospace,monospace;overflow-wrap:anywhere;width:100%;letter-spacing:-.45px}
-    section{padding:13px 16px;border-top:1px solid #2d4054}
-    .head{font-weight:650;margin-bottom:7px;font-size:14px}
-    .stamp{margin-left:auto;font-size:11px;color:#aabdd0;font-weight:450}
-    .row{display:grid;grid-template-columns:108px 1fr;gap:4px;padding:2px 0;overflow-wrap:anywhere}
-    .label,.note{color:#b1c6da}.err{color:#ffca8e}
-    .meter{display:flex;align-items:center;gap:10px;font-size:12px;color:#c8d9eb;margin:6px 0}
-    .score{font:bold 18px monospace}.bar{height:5px;border-radius:5px;flex:1;background:#32465c;overflow:hidden}
-    .fill{height:100%}
-    button{border:0;cursor:pointer;font:600 12px/1.3 system-ui;color:#e4ecf7;background:#293e54;
-    border-radius:7px;padding:8px 11px}button:focus-visible{outline:2px solid white}
-    button:hover{filter:brightness(1.15)}button:disabled{opacity:.5;cursor:default}
-    .icon{font:17px/1 system-ui;padding:3px 6px;color:#c4d6e8;background:transparent}
-    .primary{background:#74e5ca;color:#0c2b32}
-    kbd{font:500 11px system-ui;opacity:.82;margin-left:7px}
-    footer{padding:11px 14px;border-top:1px solid #2d4054;flex-wrap:wrap;justify-content:space-between;
-    background:#14273a;position:sticky;bottom:0}
-    .msg{font-size:12px;width:100%;color:#a6f3df}
-    .msg:empty{display:none}
+    *{box-sizing:border-box}
+    .panel{
+      --bg:#fff;--text:#242424;--muted:#666;--border:#aaa;--line:#dedede;
+      --surface:#f3f3f3;--hover:#e7e7e7;--danger:#a42222;--warn:#945b08;--low:#276737;
+      color-scheme:light;background:var(--bg);color:var(--text);border:1px solid var(--border);
+      border-radius:4px;box-shadow:0 2px 9px #0003;font:13px/1.4 system-ui,sans-serif;
+      width:min(365px,calc(100vw - 20px));max-height:calc(100vh - 20px);
+      overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;text-align:left;direction:ltr;user-select:text}
+    @media (prefers-color-scheme:dark){
+      .panel:not([data-theme="light"]){
+        --bg:#272727;--text:#e5e5e5;--muted:#aaa;--border:#737373;--line:#494949;
+        --surface:#303030;--hover:#414141;--danger:#ff9994;--warn:#f4ce92;--low:#9dd7a3;color-scheme:dark}
+    }
+    .panel[data-theme="dark"]{
+      --bg:#272727;--text:#e5e5e5;--muted:#aaa;--border:#737373;--line:#494949;
+      --surface:#303030;--hover:#414141;--danger:#ff9994;--warn:#f4ce92;--low:#9dd7a3;color-scheme:dark}
+    header,footer,.head{display:flex;align-items:center;gap:6px}
+    header{background:var(--surface);padding:6px 8px 6px 10px;border-bottom:1px solid var(--border)}
+    .ip{font:650 16px/1.35 ui-monospace,monospace;overflow-wrap:anywhere;min-width:0;flex:1}
+    section{padding:8px 10px} section+section{border-top:1px solid var(--border)}
+    .head{font-weight:650;margin:0 0 5px;font-size:12px}
+    .stamp{margin-left:auto;font:11px system-ui,sans-serif;color:var(--muted)}
+    .row{display:grid;grid-template-columns:134px minmax(0,1fr);gap:6px;padding:2px 0;overflow-wrap:anywhere}
+    .label,.note{color:var(--muted)} .err{color:var(--danger)}
+    .score{font-weight:700}.low{color:var(--low)}.warn{color:var(--warn)}.high{color:var(--danger)}
+    .origin{font-size:10px;color:var(--muted);margin-left:3px}
+    button{border:1px solid var(--border);cursor:pointer;font:12px/1.3 system-ui,sans-serif;
+      color:var(--text);background:var(--surface);border-radius:3px;padding:4px 6px;white-space:nowrap}
+    button:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+    button:hover{background:var(--hover)}button:disabled{opacity:.45;cursor:default}
+    .icon,.small{border:1px solid transparent;background:transparent;color:var(--muted);padding:2px 5px}
+    .icon{font:18px/1 system-ui}.small{font:11px/1.3 system-ui}
+    .icon:hover,.small:hover{border-color:var(--border)}
+    kbd{font:11px ui-monospace,monospace;color:var(--muted);margin-left:5px}
+    footer{padding:6px 8px;border-top:1px solid var(--border);flex-wrap:wrap;
+      background:var(--surface);position:sticky;bottom:0}
+    .msg{margin-left:auto;color:var(--muted);font-size:11px;max-width:100%;overflow-wrap:anywhere}.msg:empty{display:none}
+    @media(max-width:320px){.row{grid-template-columns:104px minmax(0,1fr)}}
   `;
   function add(parent, tag, cls, text) {
     const n = document.createElement(tag);
@@ -207,35 +223,42 @@
   function utc(ms) {
     return new Date(ms).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
   }
-  function provider(c, p) {
+  function row(section, label, value, cls = '', origin = '') {
+    const r = add(section, 'div', 'row');
+    const key = add(r, 'span', 'label', label);
+    if (origin) add(key, 'small', 'origin', '(' + origin + ')');
+    add(r, 'span', cls, value);
+  }
+  function provider(c, p, fields) {
     const section = add(c.main, 'section');
     const head = add(section, 'div', 'head', p.name);
     if (p.error) {
       add(section, 'div', 'err', p.error);
-      return p.name + ' — ' + p.error;
+      return;
     }
-    add(head, 'span', 'stamp', (p.cached ? 'Cached · ' : '') + utc(p.time).slice(11));
-    const parts = [];
-    if (p.score !== undefined) {
-      const color = p.score >= 75 ? '#ff9a90' : p.score > 0 ? '#ffce78' : '#74e5ca';
-      const meter = add(section, 'div', 'meter');
-      add(meter, 'span', 'score', p.score + '%').style.color = color;
-      add(meter, 'span', '', 'Abuse confidence');
-      const fill = add(add(meter, 'div', 'bar'), 'div', 'fill');
-      fill.style.width = p.score + '%';
-      fill.style.background = color;
-      parts.push('Abuse confidence ' + p.score + '%');
+    const stamp = add(head, 'span', 'stamp', (p.cached ? 'Cached · ' : '') + utc(p.time).slice(11));
+    stamp.title = utc(p.time);
+    if (p.name === 'AbuseIPDB' && fields) {
+      const cls = p.score >= 75 ? 'score high' : p.score > 0 ? 'score warn' : 'score low';
+      for (const [i, [label, value]] of fields.rows.entries()) {
+        const originKey = { ASN: 'asn', City: 'city', Country: 'country' }[label];
+        row(
+          section,
+          i === 0 ? 'Abuse confidence' : label,
+          value,
+          i === 0 ? cls : '',
+          fields.fromSpur.has(originKey) ? 'Spur' : '',
+        );
+      }
     }
-    for (const [label, value] of p.rows) {
-      const r = add(section, 'div', 'row');
-      add(r, 'span', 'label', label);
-      add(r, 'span', '', value);
-      parts.push(label + ' ' + value);
+    if (p.name === 'Spur') {
+      c.spurReport = IPReport.spurSummary(c.ip, p);
+      button(head, 'small', 'Copy', 'Copy Spur details', () => copy(c, 'spur'));
     }
-    return p.name + ' (' + utc(p.time) + ') — ' + parts.join(' | ');
+    for (const [label, value] of p.rows) row(section, label, value);
   }
   async function copy(c, mode) {
-    const value = mode === 'address' ? c.ip : c.report;
+    const value = mode === 'address' ? c.ip : mode === 'spur' ? c.spurReport : c.report;
     if (!value) return;
     let ok = false;
     try {
@@ -245,7 +268,9 @@
     c.msg.textContent = ok
       ? mode === 'address'
         ? 'IP copied'
-        : 'Summary copied'
+        : mode === 'spur'
+          ? 'Spur copied'
+          : 'Summary copied'
       : 'Could not write to clipboard';
     clearTimeout(c.timer);
     c.timer = setTimeout(() => {
@@ -262,15 +287,19 @@
     const panel = add(root, 'div', 'panel');
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-label', 'IP Lens');
+    panel.dataset.theme = theme;
     const header = add(panel, 'header');
-    add(header, 'span', 'brand', 'IP LENS');
-    add(header, 'span', 'kind', ip ? (ip.includes(':') ? 'IPv6' : 'IPv4') : '');
-    const settings = () => send({ type: 'settings' });
+    add(header, 'div', 'ip', ip || 'IP Lens');
+    const settings = async () => {
+      try {
+        if (await send({ type: 'settings' })) return;
+      } catch {}
+      if (card === c && c.msg) c.msg.textContent = 'Open IP Lens from the Firefox toolbar.';
+    };
     button(header, 'icon', '⚙', 'Settings', settings);
     button(header, 'icon', '×', 'Close (Esc)', close);
-    if (ip) add(header, 'div', 'ip', ip);
     const main = add(panel, 'main'),
-      c = (card = { host, ip, main, pos });
+      c = (card = { host, ip, main, pos, panel });
     document.documentElement.append(host);
     const note = add(
       main,
@@ -288,9 +317,7 @@
       return;
     }
     const footer = add(panel, 'footer');
-    const summary = button(footer, 'primary', 'Copy summary', 'Copy summary', () =>
-      copy(c, 'summary'),
-    );
+    const summary = button(footer, '', 'Copy summary', 'Copy summary', () => copy(c, 'summary'));
     add(summary, 'kbd', '', 'Alt+C');
     summary.disabled = true;
     add(
@@ -307,14 +334,15 @@
       if (card !== c) return;
       if (result.local) {
         note.textContent = 'Private, reserved or unsupported range. No request sent.';
-        c.report = ip + ' — ' + note.textContent;
+        c.report = 'IP: ' + ip + '\nStatus: ' + note.textContent;
       } else if (result.setup) {
         note.textContent = 'Add an AbuseIPDB key or a Spur token to look up public addresses. ';
         button(note, '', 'Open settings', 'Open settings', settings);
       } else {
         note.remove();
-        const lines = result.results.map((p) => provider(c, p));
-        c.report = [ip, ...lines].join('\n');
+        const fields = IPReport.fields(result.results);
+        for (const p of result.results) provider(c, p, fields);
+        c.report = IPReport.summary(ip, result.results);
       }
       summary.disabled = !c.report;
     } catch {

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "IP Lens",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Look up the IP under your pointer on demand with AbuseIPDB and Spur. Copy the address or a concise report.",
   "browser_specific_settings": {
     "gecko": {
@@ -26,6 +26,7 @@
   "background": {
     "scripts": [
       "ip.js",
+      "report.js",
       "providers.js",
       "background.js"
     ]
@@ -39,20 +40,18 @@
       "all_frames": true,
       "js": [
         "ip.js",
+        "report.js",
         "content.js"
       ],
       "run_at": "document_start"
     }
   ],
   "action": {
-    "default_title": "IP Lens settings"
+    "default_title": "IP Lens settings",
+    "default_popup": "settings.html"
   },
   "icons": {
     "48": "lens.svg",
     "96": "lens.svg"
-  },
-  "options_ui": {
-    "page": "settings.html",
-    "open_in_tab": true
   }
 }

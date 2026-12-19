@@ -1,144 +1,171 @@
+:root {
+  color-scheme: light dark;
+  --bg: #fff;
+  --text: #222;
+  --muted: #666;
+  --border: #c6c6c6;
+  --line: #dedede;
+  --surface: #f3f3f3;
+  --hover: #e7e7e7;
+  --link: #175e9c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #262626;
+    --text: #e5e5e5;
+    --muted: #aaa;
+    --border: #606060;
+    --line: #484848;
+    --surface: #303030;
+    --hover: #404040;
+    --link: #91bdec;
+  }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #262626;
+  --text: #e5e5e5;
+  --muted: #aaa;
+  --border: #606060;
+  --line: #484848;
+  --surface: #303030;
+  --hover: #404040;
+  --link: #91bdec;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
 * {
   box-sizing: border-box;
 }
 body {
+  width: 340px;
+  max-width: 100%;
   margin: 0;
-  background: #0b1623;
-  color: #f1f6fc;
+  background: var(--bg);
+  color: var(--text);
   font:
-    15px/1.5 system-ui,
+    13px/1.4 system-ui,
     sans-serif;
-  color-scheme: dark;
 }
 main {
-  width: min(590px, 92%);
-  margin: 30px auto 45px;
+  padding: 10px 12px;
 }
-header,
-.row,
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+header strong {
+  font-size: 15px;
+}
+header small {
+  color: var(--muted);
+  font-size: 11px;
+}
+fieldset {
+  margin: 10px 0;
+  min-width: 0;
+  padding: 7px 9px 9px;
+  border: 1px solid var(--border);
+}
+legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
 .provider,
+.row,
 .actions {
   display: flex;
   align-items: center;
-  gap: 12px;
-}
-header {
-  font-size: 19px;
-  font-weight: 710;
-  color: #7ce9d1;
-}
-header span {
-  font-size: 13px;
-  border-left: 1px solid #405069;
-  color: #adc2d8;
-  padding-left: 12px;
-  font-weight: 480;
-}
-h1 {
-  font-size: clamp(24px, 5vw, 31px);
-  line-height: 1.2;
-  letter-spacing: -0.8px;
-  margin: 22px 0 9px;
-}
-h2 {
-  font-size: 18px;
-  margin: 0 0 6px;
-}
-p {
-  margin: 0;
-  color: #b0c3d7;
-}
-section {
-  margin: 17px 0;
-  padding: 18px 22px;
-  background: #142438;
-  border: 1px solid #2c4259;
-  border-radius: 15px;
-}
-section p {
-  font-size: 14px;
-}
-.row,
-.provider {
   justify-content: space-between;
-}
-.row {
-  padding: 6px 0;
-  font-size: 14px;
+  gap: 8px;
 }
 .provider {
-  font-weight: 660;
-  margin: 16px 0 7px;
+  margin: 1px 0 5px;
+}
+.provider:not(:first-of-type) {
+  margin-top: 10px;
 }
 .provider label {
-  display: flex;
-  gap: 8px;
+  display: inline-flex;
   align-items: center;
-}
-a,
-output {
-  font-size: 13px;
-  color: #7ce9d1;
-  font-weight: 520;
-  text-underline-offset: 4px;
-}
-input,
-select,
-kbd,
-button {
-  font: inherit;
-  padding: 8px 11px;
-  border-radius: 8px;
-  border: 1px solid #40566e;
-  color: #e4effc;
-  background: #0e1c2c;
+  gap: 4px;
 }
 input[type='checkbox'] {
   margin: 0;
-  width: 17px;
-  height: 17px;
-  accent-color: #76e8c9;
-}
-.key {
-  font-size: 13px;
-  display: grid;
-  grid-template-columns: 60px 1fr;
-  align-items: center;
-  color: #b4c6d9;
 }
 input[type='password'] {
   width: 100%;
   min-width: 0;
-  font-size: 14px;
+  padding: 6px 7px;
 }
+a {
+  color: var(--link);
+  font-size: 12px;
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+input[type='password'],
 select,
-kbd {
-  font-size: 13px;
-  padding: 4px 9px;
-}
 button {
-  background: #233851;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 620;
-  padding: 10px 14px;
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg);
 }
-button[type='submit'] {
-  background: #78ebce;
-  color: #0c2527;
-  border-color: #78ebce;
+select {
+  background: var(--surface);
+  padding: 3px 4px;
+  max-width: 160px;
 }
-button:hover {
-  filter: brightness(1.12);
+.row {
+  padding: 4px 0;
 }
-:focus-visible {
-  outline: 2px solid #78ebce;
-  outline-offset: 2px;
+kbd {
+  font:
+    12px ui-monospace,
+    monospace;
+  color: var(--muted);
 }
 .actions {
-  flex-wrap: wrap;
+  justify-content: flex-start;
 }
-.fine {
-  font-size: 13px;
-  margin-top: 18px;
+button {
+  padding: 5px 13px;
+  cursor: pointer;
+  background: var(--surface);
+}
+button[type='submit'] {
+  font-weight: 600;
+}
+button:hover {
+  background: var(--hover);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
+.hint,
+output {
+  color: var(--muted);
+  font-size: 11px;
+}
+.hint {
+  margin: 6px 0 0;
+}
+output {
+  display: block;
+  min-height: 15px;
+  margin-top: 6px;
 }

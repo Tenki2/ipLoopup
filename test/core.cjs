@@ -94,19 +94,22 @@ function harness() {
           : { ip, as: { number: 64512 }, tunnels: [] },
     };
   };
-  const api = vm.runInNewContext(read('ip') + '\n' + read('providers') + ';IPProviders', {
-    URL,
-    browser,
-    fetch,
-    AbortController,
-    setTimeout,
-    clearTimeout,
-    Date: class extends Date {
-      static now() {
-        return now;
-      }
+  const api = vm.runInNewContext(
+    read('ip') + '\n' + read('report') + '\n' + read('providers') + ';IPProviders',
+    {
+      URL,
+      browser,
+      fetch,
+      AbortController,
+      setTimeout,
+      clearTimeout,
+      Date: class extends Date {
+        static now() {
+          return now;
+        }
+      },
     },
-  });
+  );
   return {
     requests,
     config,
@@ -162,4 +165,81 @@ test('authentication errors, network failure, one-provider rate limit and recove
   advance(61000);
   await api.lookup('9.9.9.9');
   assert.equal(requests.length, 7);
+});
+
+const report = vm.runInNewContext(read('report') + ';IPReport', { Intl });
+const sampleIP = '34.67.187.248';
+const abuseURL =
+  'https://www.abuseipdb.com/check/34.67.187.248?utm_source=abuseipdb&utm_medium=copy-summary&utm_content=summary';
+const exampleProfile = {
+  isp: 'Google LLC',
+  usage: 'Data Center/Web Hosting/Transit',
+  asn: 'AS396982',
+  hostnames: '248.187.67.34.bc.googleusercontent.com',
+  domain: 'google.com',
+  country: 'United States of America',
+  city: 'Council Bluffs, Iowa',
+};
+const exampleCopy = [
+  'IP: 34.67.187.248',
+  'Abuse Confidence Score: 50%',
+  'ISP: Google LLC',
+  'Usage Type: Data Center/Web Hosting/Transit',
+  'ASN: AS396982',
+  'Hostname(s): 248.187.67.34.bc.googleusercontent.com',
+  'Domain Name: google.com',
+  'Country: United States of America',
+  'City: Council Bluffs, Iowa',
+  'Source: ' + abuseURL,
+].join('\n');
+test('exact requested clipboard format when fields are present', () => {
+  assert.equal(
+    report.summary(sampleIP, [{ name: 'AbuseIPDB', score: 50, profile: exampleProfile }]),
+    exampleCopy,
+  );
+});
+test('documented API response with missing ASN and city', () => {
+  const profile = { ...exampleProfile, asn: '', city: '' };
+  assert.equal(
+    report.summary(sampleIP, [{ name: 'AbuseIPDB', score: 50, profile }]),
+    exampleCopy.replace('AS396982', 'Unavailable').replace('Council Bluffs, Iowa', 'Unavailable'),
+  );
+});
+test('Spur enrichment is cited and does not change field order', () => {
+  const abuse = { name: 'AbuseIPDB', score: 50, profile: { ...exampleProfile, asn: '', city: '' } };
+  const spur = {
+    name: 'Spur',
+    profile: { asn: 'AS396982', city: 'Council Bluffs, Iowa', country: 'United States of America' },
+    rows: [['Tunnels', 'None listed']],
+  };
+  assert.equal(
+    report.summary(sampleIP, [abuse, spur]),
+    exampleCopy + ' | https://spur.us/context/' + sampleIP,
+  );
+  assert.deepEqual([...report.fields([abuse, spur]).fromSpur], ['asn', 'city']);
+  assert.equal(
+    report.spurSummary(sampleIP, spur),
+    'IP: ' + sampleIP + '\nTunnels: None listed\nSource: https://spur.us/context/' + sampleIP,
+  );
+});
+test('zero score, empty hostnames, and unavailable providers are distinguished', () => {
+  assert.match(
+    report.summary(sampleIP, [{ name: 'AbuseIPDB', score: 0, profile: { hostnamesKnown: true } }]),
+    /Abuse Confidence Score: 0%\n/,
+  );
+  assert.match(
+    report.summary(sampleIP, [{ name: 'AbuseIPDB', score: 0, profile: { hostnamesKnown: true } }]),
+    /Hostname\(s\): None\n/,
+  );
+  const result = report.summary(sampleIP, [
+    { name: 'AbuseIPDB', error: '429' },
+    { name: 'Spur', profile: { asn: 'AS1234' } },
+  ]);
+  assert.match(result, /Abuse Confidence Score: Unavailable\n/);
+  assert.match(result, /Source: https:\/\/spur.us\/context\//);
+  assert.equal(report.summary(sampleIP, [{ name: 'AbuseIPDB', error: '429' }]), '');
+  assert.equal(report.country('US'), 'United States of America');
+  assert.equal(report.country('GB'), 'United Kingdom');
+  assert.equal(report.city('London', 'England'), 'London, England');
+  assert.equal(report.city('', 'England'), '');
 });

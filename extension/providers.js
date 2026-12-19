@@ -23,9 +23,19 @@ const IPProviders = (() => {
         last = new Date(d.lastReportedAt).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
       return {
         score: d.abuseConfidenceScore,
+        profile: {
+          isp: IPReport.clean(d.isp),
+          usage: IPReport.clean(d.usageType),
+          asn: IPReport.asn(d.asn),
+          hostnames: IPReport.list(d.hostnames),
+          hostnamesKnown: Array.isArray(d.hostnames),
+          domain: IPReport.clean(d.domain),
+          country: IPReport.country(d.countryCode, d.countryName),
+          city: IPReport.city(d.city, d.state),
+        },
         rows: rows([
           [
-            'Reports · 90d',
+            'Reports (90d)',
             d.totalReports +
               (Number.isInteger(d.numDistinctUsers)
                 ? ' from ' +
@@ -35,10 +45,6 @@ const IPProviders = (() => {
                 : ''),
           ],
           ['Last report', last],
-          ['Country', d.countryCode],
-          ['ISP', d.isp],
-          ['Usage', d.usageType],
-          ['Domain', d.domain],
           ['Tor exit', d.isTor === true ? 'Yes' : ''],
         ]),
       };
@@ -58,14 +64,31 @@ const IPProviders = (() => {
           .filter(Boolean)
           .join(' · '),
       ],
-      ['Location', [body.location?.city, body.location?.country].filter(Boolean).join(', ')],
+      [
+        'Location',
+        [
+          IPReport.city(body.location?.city, body.location?.state),
+          IPReport.country(body.location?.country),
+        ]
+          .filter(Boolean)
+          .join(', '),
+      ],
       ['Infrastructure', body.infrastructure],
       ['Tunnels', list(tunnels) || (Array.isArray(body.tunnels) ? 'None listed' : '')],
       ['Risks', list(body.risks)],
       ['Client proxies', list(body.client?.proxies)],
       ['Services', list(body.services)],
     ]);
-    return data.length ? { rows: data } : null;
+    return data.length
+      ? {
+          rows: data,
+          profile: {
+            asn: IPReport.asn(body.as?.number),
+            country: IPReport.country(body.location?.country),
+            city: IPReport.city(body.location?.city, body.location?.state),
+          },
+        }
+      : null;
   }
   async function request(id, ip, key) {
     const abuse = id === 'abuse';
@@ -115,7 +138,7 @@ const IPProviders = (() => {
     return next;
   }
   async function one(id, ip, config) {
-    const k = [config.rev, id, ip].join('/');
+    const k = ['v2', config.rev, id, ip].join('/');
     if (pending.has(k)) return pending.get(k);
     const task = (async () => {
       const { cache = {}, wait = {} } = await browser.storage.session.get(['cache', 'wait']);
