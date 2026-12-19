@@ -1,4 +1,4 @@
-# IP Lens for Firefox · 1.2.0
+# IP Lens for Firefox · 1.2.1
 
 Look up one public IPv4 or IPv6 address at a time. Point at the address in a web page and press **Ctrl+Space**. The card stays open while you move the mouse. Press **Alt+C** for the AbuseIPDB-style summary, **Alt+X** for the normalised address alone, or **Esc** to close. Both copy actions also have buttons.
 
@@ -9,6 +9,11 @@ Look up one public IPv4 or IPv6 address at a time. Point at the address in a web
 3. Reload existing browser tabs. To test without using a credit, point at a private IP such as 10.1.2.3 on an ordinary web page. The card should say no request was sent. To test a provider, use an approved public IP. Uncheck a provider and save to disable it. To delete a key, clear its field and save.
 
 The build is unsigned. A temporary load ends when Firefox restarts. For permanent installation on standard Firefox, use [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) and follow your organisation's extension policy.
+
+## Changes in 1.2.1
+
+- Category tags use a colour-coded palette, including blue for Port Scan, purple for Hacking and orange for Brute-Force. Colours adapt to light/dark mode; other categories use related colours, not an exact reproduction of the provider's palette.
+- Drag the grip in the bottom-right corner to resize in either direction. The report list grows with the popup; narrow popups stack the reports below the profile. The popup remains within the viewport. Sizes are saved separately for lookups with and without report panes. Double-click the grip to reset that size. With the grip focused, arrow keys resize in 12px increments (Shift for 40px).
 
 ## Changes in 1.2.0
 

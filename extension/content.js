@@ -5,9 +5,12 @@
     card,
     shortcut = 'Ctrl+Space',
     theme = 'auto';
-  browser.storage.local.get(['shortcut', 'theme']).then((r) => {
+  const sizes = {};
+  const sizeKeys = ['popupSizeBasic', 'popupSizeReports'];
+  browser.storage.local.get(['shortcut', 'theme', ...sizeKeys]).then((r) => {
     if (r.shortcut) shortcut = r.shortcut;
     if (['auto', 'light', 'dark'].includes(r.theme)) theme = r.theme;
+    for (const key of sizeKeys) sizes[key] = r[key];
   });
   browser.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.shortcut) shortcut = changes.shortcut.newValue || 'Ctrl+Space';
@@ -15,6 +18,14 @@
       theme = ['light', 'dark'].includes(changes.theme.newValue) ? changes.theme.newValue : 'auto';
       if (card) card.panel.dataset.theme = theme;
     }
+    if (area === 'local')
+      for (const key of sizeKeys)
+        if (changes[key]) sizes[key] = changes[key].newValue;
+  });
+  window.addEventListener('resize', () => {
+    if (!card) return;
+    if (card.size) applySize(card, card.size);
+    position(card);
   });
   // Pointer events only record coordinates in this frame. No DOM scan or API call.
   window.addEventListener(
@@ -152,26 +163,40 @@
     .panel{
       --bg:#fff;--text:#242424;--muted:#666;--border:#aaa;--line:#dedede;
       --surface:#f3f3f3;--hover:#e7e7e7;--danger:#a42222;--warn:#945b08;--low:#276737;
+      --blue:#1158ad;--purple:#7136a5;--orange:#9b4900;--red:#ab2630;--green:#256d39;--teal:#126f74;--pink:#9d346c;
       color-scheme:light;background:var(--bg);color:var(--text);border:1px solid var(--border);
       border-radius:4px;box-shadow:0 2px 9px #0003;font:13px/1.4 system-ui,sans-serif;
-      width:min(365px,calc(100vw - 20px));max-height:calc(100vh - 20px);
-      overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;text-align:left;direction:ltr;user-select:text}
+      width:min(365px,calc(100vw - 20px));max-width:calc(100vw - 20px);max-height:calc(100vh - 20px);
+      display:flex;flex-direction:column;container-type:inline-size;
+      overflow:hidden;overscroll-behavior:contain;scrollbar-width:thin;text-align:left;direction:ltr;user-select:text}
     @media (prefers-color-scheme:dark){
       .panel:not([data-theme="light"]){
         --bg:#272727;--text:#e5e5e5;--muted:#aaa;--border:#737373;--line:#494949;
-        --surface:#303030;--hover:#414141;--danger:#ff9994;--warn:#f4ce92;--low:#9dd7a3;color-scheme:dark}
+        --surface:#303030;--hover:#414141;--danger:#ff9994;--warn:#f4ce92;--low:#9dd7a3;
+        --blue:#95c5ff;--purple:#d4a9ff;--orange:#ffc48a;--red:#ffa5aa;--green:#a2dfa9;--teal:#93dce0;--pink:#f5abda;color-scheme:dark}
     }
     .panel[data-theme="dark"]{
       --bg:#272727;--text:#e5e5e5;--muted:#aaa;--border:#737373;--line:#494949;
-      --surface:#303030;--hover:#414141;--danger:#ff9994;--warn:#f4ce92;--low:#9dd7a3;color-scheme:dark}
+      --surface:#303030;--hover:#414141;--danger:#ff9994;--warn:#f4ce92;--low:#9dd7a3;
+      --blue:#95c5ff;--purple:#d4a9ff;--orange:#ffc48a;--red:#ffa5aa;--green:#a2dfa9;--teal:#93dce0;--pink:#f5abda;color-scheme:dark}
     header,footer,.head{display:flex;align-items:center;gap:6px}
+    header,footer{flex-shrink:0}
     header{background:var(--surface);padding:6px 8px 6px 10px;border-bottom:1px solid var(--border)}
     .ipline{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-width:0;flex:1}
     .ip{font:650 16px/1.35 ui-monospace,monospace;overflow-wrap:anywhere;min-width:0;max-width:100%}
     .tag{border:1px solid var(--border);border-radius:3px;background:var(--bg);color:var(--muted);
       padding:1px 4px;font:10px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
     .tag.warn{color:var(--warn)}
+    .tag[data-tone="blue"]{--tag-color:var(--blue)}
+    .tag[data-tone="purple"]{--tag-color:var(--purple)}
+    .tag[data-tone="orange"]{--tag-color:var(--orange)}
+    .tag[data-tone="red"]{--tag-color:var(--red)}
+    .tag[data-tone="green"]{--tag-color:var(--green)}
+    .tag[data-tone="teal"]{--tag-color:var(--teal)}
+    .tag[data-tone="pink"]{--tag-color:var(--pink)}
+    .tag[data-tone]:not([data-tone="neutral"]){color:var(--tag-color);background:color-mix(in srgb,var(--tag-color) 13%,var(--bg));border-color:color-mix(in srgb,var(--tag-color) 65%,var(--bg))}
     .panel.has-reports{width:min(745px,calc(100vw - 20px))}
+    .body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
     .has-reports .body{display:grid;grid-template-columns:minmax(0,365px) minmax(0,1fr);align-items:start}
     main{min-width:0}
     .reports{min-width:0;border-left:1px solid var(--border);padding:8px 10px}
@@ -184,12 +209,20 @@
     .report-meta{display:flex;flex-wrap:wrap;gap:2px 8px}
     .report-categories{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0}
     .report-comment{font:12px/1.45 system-ui,sans-serif;white-space:pre-wrap;margin-top:4px;overflow-wrap:anywhere}
-    @media(max-width:650px){
-      .has-reports .body{display:block}
-      .panel.has-reports{width:min(365px,calc(100vw - 20px))}
+    .panel[data-sized] .body{overflow:auto}
+    .panel[data-sized].has-reports .body{grid-template-rows:minmax(0,1fr);align-items:stretch;overflow:hidden}
+    .panel[data-sized].has-reports main{overflow:auto;min-height:0;scrollbar-width:thin}
+    .panel[data-sized] .reports{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+    .panel[data-sized] .report-list{flex:1 1 auto;max-height:none;min-height:0}
+    @container (max-width:620px){
+      .has-reports .body,.panel[data-sized].has-reports .body{display:block;overflow:auto}
+      .panel[data-sized].has-reports main{overflow:visible}
       .reports{border-left:0;border-top:1px solid var(--border)}
       .report-list{max-height:235px}
+      .panel[data-sized] .reports{display:block;overflow:visible}
+      .panel[data-sized] .report-list{max-height:none;overflow:visible}
     }
+    @media(max-width:650px){.panel.has-reports{width:min(365px,calc(100vw - 20px))}}
     section{padding:8px 10px} section+section{border-top:1px solid var(--border)}
     .head{font-weight:650;margin:0 0 5px;font-size:12px}
     .stamp{margin-left:auto;font:11px system-ui,sans-serif;color:var(--muted)}
@@ -205,8 +238,14 @@
     .icon{font:18px/1 system-ui}.small{font:11px/1.3 system-ui}
     .icon:hover,.small:hover{border-color:var(--border)}
     kbd{font:11px ui-monospace,monospace;color:var(--muted);margin-left:5px}
-    footer{padding:6px 8px;border-top:1px solid var(--border);flex-wrap:wrap;
-      background:var(--surface);position:sticky;bottom:0}
+    footer{padding:6px 27px 6px 8px;border-top:1px solid var(--border);flex-wrap:wrap;
+      background:var(--surface);position:relative}
+    .resize-grip{position:absolute;bottom:1px;right:1px;width:24px;height:24px;cursor:nwse-resize;
+      padding:0;border:1px solid transparent;background:transparent;touch-action:none;user-select:none}
+    .resize-grip::after{content:"";position:absolute;bottom:4px;right:4px;width:12px;height:12px;
+      background:repeating-linear-gradient(135deg,transparent 0 3px,var(--muted) 3px 4px,transparent 4px 6px);
+      clip-path:polygon(100% 0,100% 100%,0 100%)}
+    .resize-grip:hover{background:var(--hover)}
     .msg{margin-left:auto;color:var(--muted);font-size:11px;max-width:100%;overflow-wrap:anywhere}.msg:empty{display:none}
     @media(max-width:320px){.row{grid-template-columns:104px minmax(0,1fr)}}
   `;
@@ -231,10 +270,10 @@
     const pad = 10,
       { width, height } = c.host.getBoundingClientRect(),
       { x, y } = c.pos;
-    const top = y + 20 + height < innerHeight ? y + 20 : y - 18 - height;
+    const top = c.anchor?.y ?? (y + 20 + height < innerHeight ? y + 20 : y - 18 - height);
     c.host.style.setProperty(
       'left',
-      Math.max(pad, Math.min(innerWidth - width - pad, x + 12)) + 'px',
+      Math.max(pad, Math.min(innerWidth - width - pad, c.anchor?.x ?? x + 12)) + 'px',
       'important',
     );
     c.host.style.setProperty(
@@ -242,6 +281,89 @@
       Math.max(pad, Math.min(innerHeight - height - pad, top)) + 'px',
       'important',
     );
+  }
+  function boundedSize(width, height, vw = innerWidth, vh = innerHeight) {
+    const limit = (value, min, available) => {
+      const max = Math.max(1, available - 20);
+      return Math.round(Math.min(max, Math.max(Math.min(min, max), value)));
+    };
+    return { width: limit(width, 285, vw), height: limit(height, 170, vh) };
+  }
+  function applySize(c, size) {
+    if (!Number.isFinite(size?.width) || !Number.isFinite(size?.height)) return;
+    c.size = size;
+    const { width, height } = boundedSize(size.width, size.height);
+    c.panel.dataset.sized = '';
+    c.panel.style.width = width + 'px';
+    c.panel.style.height = height + 'px';
+  }
+  function rememberSize(c) {
+    if (!c.sizeKey || !c.size) return;
+    sizes[c.sizeKey] = c.size;
+    browser.storage.local.set({ [c.sizeKey]: c.size }).catch(() => {});
+  }
+  function resetSize(c) {
+    delete sizes[c.sizeKey];
+    browser.storage.local.remove(c.sizeKey).catch(() => {});
+    c.size = null;
+    c.anchor = null;
+    delete c.panel.dataset.sized;
+    c.panel.style.removeProperty('width');
+    c.panel.style.removeProperty('height');
+    position(c);
+  }
+  function resizeHandle(c, footer) {
+    const grip = add(footer, 'button', 'resize-grip');
+    grip.type = 'button';
+    grip.title = 'Drag to resize · Arrow keys resize · Double-click to reset';
+    grip.setAttribute('aria-label', grip.title);
+    let drag;
+    const begin = () => {
+      const rect = c.host.getBoundingClientRect();
+      c.anchor = { x: rect.left, y: rect.top };
+      return rect;
+    };
+    const change = (width, height) => {
+      applySize(c, boundedSize(width, height));
+      position(c);
+    };
+    grip.addEventListener('pointerdown', (e) => {
+      if (!e.isTrusted || e.button !== 0 || !c.sizeKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = begin();
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, width: rect.width, height: rect.height, moved: false };
+      grip.setPointerCapture(e.pointerId);
+      grip.focus({ preventScroll: true });
+    });
+    grip.addEventListener('pointermove', (e) => {
+      if (!e.isTrusted || !drag || e.pointerId !== drag.id) return;
+      e.preventDefault();
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!dx && !dy && !drag.moved) return;
+      drag.moved = true;
+      change(drag.width + dx, drag.height + dy);
+    });
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (drag.moved) rememberSize(c);
+      drag = null;
+    };
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
+    grip.addEventListener('lostpointercapture', end);
+    grip.addEventListener('dblclick', (e) => {
+      if (e.isTrusted && c.sizeKey) resetSize(c);
+    });
+    grip.addEventListener('keydown', (e) => {
+      if (!e.isTrusted || !c.sizeKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = begin(), step = e.shiftKey ? 40 : 12;
+      change(rect.width + (e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0),
+        rect.height + (e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0));
+      rememberSize(c);
+    });
   }
   function utc(ms) {
     return new Date(ms).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
@@ -254,16 +376,31 @@
     add(r, 'span', cls, value);
   }
   function headerTags(c, abuse) {
-    const tag = (text, tip, cls = '') => {
-      const el = add(c.ipline, 'span', 'tag ' + cls, text);
+    const tag = (text, tip, tone) => {
+      const el = add(c.ipline, 'span', 'tag', text);
+      el.dataset.tone = tone;
       el.title = tip;
     };
     if (abuse?.whitelisted === true)
-      tag('Whitelisted', 'AbuseIPDB whitelist flag. This does not establish safety or identify a specific subnet.');
+      tag('Whitelisted', 'AbuseIPDB whitelist flag. This does not establish safety or identify a specific subnet.', 'green');
     if (abuse?.tor === true)
-      tag('Tor exit', 'AbuseIPDB reports this address as a Tor exit node.', 'warn');
+      tag('Tor exit', 'AbuseIPDB reports this address as a Tor exit node.', 'orange');
     if (c.ip?.includes(':') && IPLens.isPublic(c.ip))
-      tag('IPv6 SLAAC note', 'General IPv6 caveat: privacy extensions may rotate addresses. SLAAC usage is not confirmed for this IP.');
+      tag('IPv6 SLAAC note', 'General IPv6 caveat: privacy extensions may rotate addresses. SLAAC usage is not confirmed for this IP.', 'blue');
+  }
+  // Use the requested Port Scan / Hacking / Brute-Force colours.
+  // Other known categories use a consistent, accessible related palette.
+  function categoryTone(category) {
+    switch (category) {
+      case 'Port Scan': case 'SSH': case 'DNS Compromise': case 'DNS Poisoning': return 'blue';
+      case 'Hacking': case 'Web App Attack': case 'SQL Injection': case 'Exploited Host': case 'IoT Targeted': return 'purple';
+      case 'Brute-Force': case 'FTP Brute-Force': return 'orange';
+      case 'Phishing': case 'DDoS Attack': case 'Ping of Death': return 'red';
+      case 'Open Proxy': case 'VPN IP': return 'teal';
+      case 'Web Spam': case 'Email Spam': case 'Blog Spam': case 'Bad Web Bot': return 'pink';
+      case 'Spoofing': case 'Fraud Orders': case 'Fraud VoIP': return 'red';
+      default: return 'neutral';
+    }
   }
   function recentReports(c, abuse) {
     if (!abuse?.reports?.length) return;
@@ -291,7 +428,10 @@
       if (reporter) add(meta, 'span', '', reporter);
       if (report.categories.length) {
         const categories = add(item, 'div', 'report-categories');
-        for (const category of report.categories) add(categories, 'span', 'tag', category);
+        for (const category of report.categories) {
+          const tag = add(categories, 'span', 'tag', category);
+          tag.dataset.tone = categoryTone(category);
+        }
       }
       if (report.comment) add(item, 'div', 'report-comment', report.comment);
     }
@@ -398,6 +538,7 @@
     );
     c.msg = add(footer, 'div', 'msg');
     c.msg.setAttribute('role', 'status');
+    resizeHandle(c, footer);
     position(c);
     try {
       const result = IPLens.isPublic(ip) ? await send({ type: 'lookup', ip }) : { local: true };
@@ -420,6 +561,8 @@
     } catch {
       note.textContent = 'Lookup unavailable. Check IP Lens settings or reload the page.';
     }
+    c.sizeKey = c.panel.classList.contains('has-reports') ? 'popupSizeReports' : 'popupSizeBasic';
+    if (sizes[c.sizeKey]) applySize(c, sizes[c.sizeKey]);
     position(c);
   }
 })();
