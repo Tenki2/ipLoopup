@@ -1,0 +1,165 @@
+// Run with node --test test/core.cjs. No browser, network, API key or dependency needed.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const read = (name) => fs.readFileSync(__dirname + '/../extension/' + name + '.js', 'utf8');
+const ip = vm.runInNewContext(read('ip') + ';IPLens', { URL });
+test('single addresses, defanged text, mapped IPv4, ports, labels and surrounding punctuation', () => {
+  for (const [s, expected] of [
+    ['8[.]8[.]8[.]8', '8.8.8.8'],
+    ['10.0.0.2:53', '10.0.0.2'],
+    ['[2606:4700::1111]:443', '2606:4700::1111'],
+    ['::ffff:8.8.8.8', '8.8.8.8'],
+    ['::ffff:0a00:0001', '10.0.0.1'],
+    ['[::1]', '::1'],
+    ['src:8.8.8.8:53', '8.8.8.8'],
+    ['https://1.1.1.1:443/', '1.1.1.1'],
+    ['2001:0DB8:0000::F.', '2001:db8::f'],
+    ['source=1.1.1.1,', '1.1.1.1'],
+  ])
+    assert.equal(ip.candidates(s)[0]?.ip, expected, s);
+  assert.equal(ip.candidates('[1.1.1.1,8.8.8.8]').length, 2);
+  for (const s of [
+    '256.8.8.8',
+    '001.8.8.8',
+    '10.0.0.1.8.8.8.8',
+    '8.8.8.8:78901',
+    '8.8.8.8.evil',
+    'v8.8.8.8',
+    'foo',
+    'a::b::c',
+    'fe80::1%eth0',
+  ])
+    assert.equal(ip.candidates(s).length, 0, s);
+});
+test('local policy', () => {
+  for (const s of [
+    '10.0.0.1',
+    '127.0.0.1',
+    '172.31.255.255',
+    '192.168.1.1',
+    '0.1.2.3',
+    '100.64.0.1',
+    '169.254.169.254',
+    '192.0.2.4',
+    '198.51.100.10',
+    '198.19.1.2',
+    '203.0.113.1',
+    '224.0.0.1',
+    '255.255.255.255',
+    '::1',
+    '::',
+    '::ffff:10.1.2.3',
+    '::ffff:7f00:1',
+    'fe80::2',
+    'fd00::1',
+    'fc00::1',
+    'ff02::1',
+    '2001:db8::3',
+    '3fff:1::5',
+    '2002:a00:1::',
+  ])
+    assert.equal(ip.isPublic(ip.parse(s)), false, s);
+  for (const s of ['8.8.8.8', '172.32.1.2', '2606:4700:4700::1111', '2001:4860:4860::8888'])
+    assert.equal(ip.isPublic(ip.parse(s)), true, s);
+});
+function harness() {
+  let now = 100000;
+  const requests = [],
+    store = {},
+    config = { rev: '1', abuseOn: true, abuse: 'A', spur: 'B', spurOn: true };
+  const browser = {
+    storage: {
+      local: { get: async () => ({ config }) },
+      session: {
+        get: async () => structuredClone(store),
+        set: async (x) => Object.assign(store, structuredClone(x)),
+        remove: async (keys) => keys.forEach((k) => delete store[k]),
+      },
+    },
+  };
+  const fetch = async (url, init) => {
+    requests.push({ url, init });
+    const abuse = url.startsWith('https://api.abuseipdb.com/');
+    const ip = abuse ? new URL(url).searchParams.get('ipAddress') : url.split('/').pop();
+    if (ip === '9.9.9.9' && !abuse) return { ok: false, status: 429 };
+    if (ip === '1.0.0.1') return { ok: false, status: 401 };
+    if (ip === '4.2.2.2') throw Error('simulated offline');
+    return {
+      ok: true,
+      json: async () =>
+        abuse
+          ? { data: { ipAddress: ip, abuseConfidenceScore: 0, totalReports: 0 } }
+          : { ip, as: { number: 64512 }, tunnels: [] },
+    };
+  };
+  const api = vm.runInNewContext(read('ip') + '\n' + read('providers') + ';IPProviders', {
+    URL,
+    browser,
+    fetch,
+    AbortController,
+    setTimeout,
+    clearTimeout,
+    Date: class extends Date {
+      static now() {
+        return now;
+      }
+    },
+  });
+  return {
+    requests,
+    config,
+    api,
+    advance: (ms) => {
+      now += ms;
+    },
+  };
+}
+test('no requests for blocked IPs or missing keys', async () => {
+  const { api, requests, config } = harness();
+  for (const s of ['::ffff:192.168.1.10', 'localhost', '1.2.3.4?secret', 'fd00::34', '192.0.2.1'])
+    assert.equal((await api.lookup(s)).local, true);
+  config.abuse = '';
+  config.spurOn = false;
+  assert.equal((await api.lookup('8.8.8.8')).setup, true);
+  assert.equal(requests.length, 0);
+});
+test('coalesced calls, exact headers, 15 minute TTL, cache clear and opt-out', async () => {
+  const { api, requests, config, advance } = harness();
+  const check = () => api.lookup('2606:4700:4700::1111');
+  await Promise.all([check(), check(), check()]);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].init.headers.Key, 'A');
+  assert.equal(requests[0].init.headers.Token, undefined);
+  assert.equal(requests[1].init.headers.Token, 'B');
+  assert.equal(requests[1].init.headers.Key, undefined);
+  assert.equal(
+    requests[0].url,
+    'https://api.abuseipdb.com/api/v2/check?maxAgeInDays=90&ipAddress=2606%3A4700%3A4700%3A%3A1111',
+  );
+  assert.equal(requests[1].url, 'https://api.spur.us/v2/context/2606:4700:4700::1111');
+  advance(899999);
+  assert.ok((await check()).results.every((r) => r.cached));
+  assert.equal(requests.length, 2);
+  advance(1);
+  await check();
+  assert.equal(requests.length, 4);
+  await api.clear();
+  config.spurOn = false;
+  await check();
+  assert.equal(requests.length, 5);
+});
+test('authentication errors, network failure, one-provider rate limit and recovery', async () => {
+  const { api, requests, advance } = harness();
+  assert.match((await api.lookup('1.0.0.1')).results[0].error, /401/);
+  assert.match((await api.lookup('4.2.2.2')).results[1].error, /failed/);
+  const { results } = await api.lookup('9.9.9.9');
+  assert.equal(results[0].score, 0);
+  assert.match(results[1].error, /429/);
+  await api.lookup('9.9.9.9');
+  assert.equal(requests.length, 6);
+  advance(61000);
+  await api.lookup('9.9.9.9');
+  assert.equal(requests.length, 7);
+});

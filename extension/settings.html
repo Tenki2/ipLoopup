@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>IP Lens settings</title>
+  <link rel="stylesheet" href="settings.css" />
+  <main>
+    <header>
+      <img src="lens.svg" width="40" height="40" alt="" />IP Lens <span>Firefox</span>
+    </header>
+    <h1>Look up an IP on demand</h1>
+    <p>
+      Point at an address in a web page and press the lookup shortcut. Moving the mouse never sends
+      a request.
+    </p>
+    <form autocomplete="off">
+      <section>
+        <h2>Providers</h2>
+        <p>
+          Enable either service or both. Each enabled service receives the public IP and its own key
+          when a lookup is needed.
+        </p>
+        <div class="provider">
+          <label><input type="checkbox" id="abuseOn" checked />AbuseIPDB</label>
+          <a href="https://www.abuseipdb.com/account/api" rel="noreferrer" target="_blank"
+            >Get API key ↗</a
+          >
+        </div>
+        <label class="key"
+          >API key<input
+            id="abuse"
+            type="password"
+            spellcheck="false"
+            autocomplete="new-password"
+            placeholder="Paste your AbuseIPDB key"
+        /></label>
+        <div class="provider">
+          <label><input type="checkbox" id="spurOn" />Spur Context</label>
+          <a href="https://docs.spur.us/context-api" rel="noreferrer" target="_blank"
+            >API access ↗</a
+          >
+        </div>
+        <label class="key"
+          >Token<input
+            id="spur"
+            type="password"
+            spellcheck="false"
+            autocomplete="new-password"
+            placeholder="Optional Spur token"
+        /></label>
+      </section>
+      <section>
+        <h2>Shortcuts</h2>
+        <div class="row">
+          <label for="shortcut">Look up address</label
+          ><select id="shortcut">
+            <option>Ctrl+Space</option>
+            <option>Ctrl+Shift+Space</option>
+            <option>Alt+Q</option>
+          </select>
+        </div>
+        <div class="row">Copy summary <kbd>Alt+C</kbd></div>
+        <div class="row">Copy IP only <kbd>Alt+X</kbd></div>
+        <div class="row">Dismiss result <kbd>Esc</kbd></div>
+      </section>
+      <div class="actions">
+        <button type="submit">Save settings</button
+        ><button type="button" id="clear">Clear cache</button><output aria-live="polite"></output>
+      </div>
+    </form>
+    <p class="fine">
+      Keys stay in this Firefox profile in local extension storage, without separate encryption. To
+      remove a key, clear its field and save. IP Lens caches successful results in memory for 15
+      minutes. Use only with IPs and services approved by your organisation.
+    </p>
+  </main>
+  <script src="settings.js"></script>
+</html>
