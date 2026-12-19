@@ -6,6 +6,7 @@
   let point,
     card,
     pending,
+    routeTimer,
     shortcut = 'Ctrl+Space',
     theme = 'auto';
   const sizes = {};
@@ -46,10 +47,33 @@
     },
     true,
   );
-  window.addEventListener('pagehide', () => {
+  function leave(force = false) {
+    const notify = force || Boolean(card || pending);
     point = null;
     close();
+    if (notify) send({ type: 'shortcut', command: 'close' }).catch(() => {});
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') leave();
   });
+  window.addEventListener('pagehide', () => leave());
+  // Security portals also navigate within a document without reloading it.
+  const routeChanged = () => leave(window === window.top);
+  window.addEventListener('popstate', routeChanged);
+  window.addEventListener('hashchange', routeChanged);
+  window.navigation?.addEventListener('currententrychange', routeChanged);
+  function routeUrl() {
+    let top = '';
+    try { top = window.top.location.href; } catch {}
+    return location.href + '\n' + top;
+  }
+  function watchRoute() {
+    const original = routeUrl();
+    clearInterval(routeTimer);
+    routeTimer = setInterval(() => {
+      if (routeUrl() !== original) leave();
+    }, 250);
+  }
   window.addEventListener(
     'pointerdown',
     (e) => {
@@ -59,6 +83,7 @@
   );
   function close() {
     pending = null;
+    clearInterval(routeTimer);
     if (card) {
       clearTimeout(card.timer);
       card.host.remove();
@@ -105,14 +130,17 @@
       close();
       return;
     }
+    if (document.visibilityState === 'hidden') { close(); return; }
     if (cmd === 'address' || cmd === 'summary') {
       if (card) copy(card, cmd);
       return;
     }
     if (cmd === 'present') {
       if (!pending || pending.requestId !== requestId) return;
-      const { ip, pos } = pending;
+      const { ip, pos, route } = pending;
       pending = null;
+      if (route !== routeUrl()) return;
+      watchRoute();
       show(ip, pos);
       return;
     }
@@ -138,7 +166,7 @@
     }
     close();
     if (!candidate) return;
-    pending = { requestId, ...candidate };
+    pending = { requestId, ...candidate, route: routeUrl() };
     send({ type: 'lookup-candidate', requestId, quality: candidate.quality, seenAt: candidate.seenAt }).catch(() => {});
   }
   function inside(rect, x, y) {
@@ -572,6 +600,7 @@
       }
       summary.disabled = !c.report;
     } catch {
+      if (card !== c) return;
       note.textContent = 'Lookup unavailable. Check IP Lens settings or reload the page.';
     }
     c.sizeKey = c.panel.classList.contains('has-reports') ? 'popupSizeReports' : 'popupSizeBasic';

@@ -1,4 +1,4 @@
-# IP Lens · 1.2.2 (Firefox and Chromium)
+# IP Lens · 1.2.3 (Firefox and Chromium)
 
 Look up one public IPv4 or IPv6 address at a time. Point at the address in a web page and press **Ctrl+Space**. The card stays open while you move the mouse. Press **Alt+C** for the AbuseIPDB-style summary, **Alt+X** for the normalised address alone, or **Esc** to close. Both copy actions also have buttons.
 
@@ -20,6 +20,11 @@ The Chromium build uses a Manifest V3 service worker and an offscreen clipboard 
 3. Reload existing browser tabs. To test without using a credit, point at a private IP such as 10.1.2.3 on an ordinary web page. The card should say no request was sent. To test a provider, use an approved public IP. Uncheck a provider and save to disable it. To delete a key, clear its field and save.
 
 The build is unsigned. A temporary load ends when Firefox restarts. For permanent installation on standard Firefox, use [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) and follow your organisation's extension policy.
+
+## Changes in 1.2.3
+
+- Automatically dismiss the IP card when its browser tab is left, closed or navigated away from. Browser tab events and document lifecycle events cancel pending frame elections; late lookup results cannot reopen a dismissed card. Navigation within a page is detected via navigation events and a local URL check while a lookup is pending or visible. An already-sent provider request may still finish and be cached.
+- No new permissions or changes to the saved API settings.
 
 ## Changes in 1.2.2
 
